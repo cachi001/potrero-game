@@ -1,0 +1,8 @@
+{
+  "name": "Potrero 5",
+  "description": "Juego arcade caricaturesco de fútbol 5 con personas animadas, regates y partidos 5 contra 5.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

@@ -1,0 +1,78 @@
+import type { TeamConfig, TeamId } from './types.ts';
+
+export const TEAMS: Record<TeamId, TeamConfig> = {
+  tigres: {
+    id: 'tigres',
+    name: 'Tigres del Barrio',
+    shortName: 'TIG',
+    primaryColor: '#F59E0B',
+    secondaryColor: '#1E293B',
+    shortsColor: '#1E293B',
+    socksColor: '#F59E0B',
+    keeperColor: '#10B981',
+    accentColor: '#FDE68A',
+    roster: [
+      { name: 'Tito', number: 1, role: 'ARQ', skin: '#E5A97C', hairStyle: 'headband', hairColor: '#271A14' },
+      { name: 'Rolo', number: 2, role: 'DEF', skin: '#B87449', hairStyle: 'buzz', hairColor: '#18181B' },
+      { name: 'Mati', number: 3, role: 'DEF', skin: '#F4C5A2', hairStyle: 'curly', hairColor: '#4A2C1D' },
+      { name: 'Chino', number: 4, role: 'ALA', skin: '#F2BC94', hairStyle: 'spiky', hairColor: '#111827' },
+      { name: 'Nacho', number: 5, role: 'DEL', skin: '#D49265', hairStyle: 'mohawk', hairColor: '#1F2937' },
+    ],
+  },
+  celeste: {
+    id: 'celeste',
+    name: 'Rayo Celeste',
+    shortName: 'RAY',
+    primaryColor: '#0EA5E9',
+    secondaryColor: '#FFFFFF',
+    shortsColor: '#0F172A',
+    socksColor: '#38BDF8',
+    keeperColor: '#F97316',
+    accentColor: '#BAE6FD',
+    roster: [
+      { name: 'Gabi', number: 1, role: 'ARQ', skin: '#F3C19D', hairStyle: 'curly', hairColor: '#6B3E26' },
+      { name: 'Santi', number: 2, role: 'DEF', skin: '#C98456', hairStyle: 'afro', hairColor: '#18181B' },
+      { name: 'Lucho', number: 3, role: 'DEF', skin: '#E6A980', hairStyle: 'headband', hairColor: '#3B2314' },
+      { name: 'Valen', number: 4, role: 'ALA', skin: '#F5CBB0', hairStyle: 'ponytail', hairColor: ' #854D0E' },
+      { name: 'Leo', number: 5, role: 'DEL', skin: '#DF9E74', hairStyle: 'spiky', hairColor: '#1E1B18' },
+    ],
+  },
+  furia: {
+    id: 'furia',
+    name: 'Furia Roja',
+    shortName: 'FUR',
+    primaryColor: '#EF4444',
+    secondaryColor: '#1E3A8A',
+    shortsColor: '#1E3A8A',
+    socksColor: '#EF4444',
+    keeperColor: '#EAB308',
+    accentColor: '#FECACA',
+    roster: [
+      { name: 'Pato', number: 1, role: 'ARQ', skin: '#D8966C', hairStyle: 'buzz', hairColor: '#1C1917' },
+      { name: 'Beto', number: 2, role: 'DEF', skin: '#9E5B37', hairStyle: 'afro', hairColor: '#111827' },
+      { name: 'Sofi', number: 3, role: 'DEF', skin: '#F2C4A2', hairStyle: 'ponytail', hairColor: '#5C3317' },
+      { name: 'Fede', number: 4, role: 'ALA', skin: '#E0A176', hairStyle: 'mohawk', hairColor: '#B91C1C' },
+      { name: 'Kike', number: 5, role: 'DEL', skin: '#C68255', hairStyle: 'curly', hairColor: '#1F2937' },
+    ],
+  },
+  dragones: {
+    id: 'dragones',
+    name: 'Dragones Violeta',
+    shortName: 'DRA',
+    primaryColor: '#8B5CF6',
+    secondaryColor: '#FACC15',
+    shortsColor: '#312E81',
+    socksColor: '#FACC15',
+    keeperColor: '#14B8A6',
+    accentColor: '#DDD6FE',
+    roster: [
+      { name: 'Nico', number: 1, role: 'ARQ', skin: '#E9AF86', hairStyle: 'spiky', hairColor: '#1E293B' },
+      { name: 'Dante', number: 2, role: 'DEF', skin: '#8D502E', hairStyle: 'buzz', hairColor: '#0F172A' },
+      { name: 'Cami', number: 3, role: 'DEF', skin: '#F4C6A6', hairStyle: 'ponytail', hairColor: '#292524' },
+      { name: 'Tomi', number: 4, role: 'ALA', skin: '#CF8A5D', hairStyle: 'headband', hairColor: '#18181B' },
+      { name: 'Zizou', number: 5, role: 'DEL', skin: '#E3A479', hairStyle: 'afro', hairColor: '#312E81' },
+    ],
+  },
+};
+
+export const TEAM_LIST: TeamConfig[] = Object.values(TEAMS);
