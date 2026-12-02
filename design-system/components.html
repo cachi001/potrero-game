@@ -1,0 +1,267 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{brand} — Sistema de diseño (Rev. 1)</title>
+<!-- Opcional: mismas fuentes que el juego. Sin red, se usan las alternativas de tokens.css. -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="tokens.css" />
+<script src="brand.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--p5-bg); color: var(--p5-text);
+    font-family: var(--p5-font-sans); -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: var(--p5-space-6) var(--p5-gutter-mobile) var(--p5-space-8); }
+  header.top {
+    display: flex; align-items: center; justify-content: space-between; gap: var(--p5-space-4);
+    border-bottom: 1px solid var(--p5-line); padding-bottom: var(--p5-space-4); flex-wrap: wrap;
+  }
+  .meta { font-size: var(--p5-text-xs); color: var(--p5-text-subtle); }
+  .tag {
+    display: inline-block; padding: 2px 8px; border-radius: var(--p5-radius-sm);
+    background: var(--p5-surface-control); color: var(--p5-brand); font-weight: 700; font-size: 11px;
+    border: 1px dashed var(--p5-brand); letter-spacing: .04em;
+  }
+  h1, h2, h3 { font-family: var(--p5-font-display); margin: 0; }
+  h2 { font-size: var(--p5-text-2xl); margin: var(--p5-space-8) 0 var(--p5-space-2); }
+  h2 + p { margin: 0 0 var(--p5-space-4); color: var(--p5-text-subtle); font-size: var(--p5-text-sm); }
+  .grid { display: grid; gap: var(--p5-space-4); }
+  .g-swatch { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .g-2 { grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+  .row { display: flex; flex-wrap: wrap; gap: var(--p5-space-3); align-items: center; }
+
+  /* ---- Tarjeta comic ---- */
+  .card {
+    background: var(--p5-surface-raised); border: var(--p5-border-card); box-shadow: var(--p5-shadow-card);
+    border-radius: var(--p5-radius-lg); padding: var(--p5-space-4);
+  }
+  .card-label { font-size: var(--p5-text-xs); color: var(--p5-text-subtle); margin-bottom: var(--p5-space-3); font-weight: 600; }
+
+  /* ---- Muestras ---- */
+  .swatch { border-radius: var(--p5-radius-md); overflow: hidden; border: 2px solid var(--p5-ink); background: var(--p5-surface-raised); }
+  .swatch i { display: block; height: 56px; }
+  .swatch div { padding: 8px 10px; font-size: 12px; }
+  .swatch code { font-family: var(--p5-font-mono); font-size: 11px; color: var(--p5-text-subtle); display: block; }
+
+  /* ---- Botón comic ---- */
+  .btn {
+    font: var(--p5-weight-bold) var(--p5-text-sm)/1 var(--p5-font-display);
+    min-height: var(--p5-touch-min); padding: 0 var(--p5-space-4);
+    border-radius: var(--p5-radius-md); border: var(--p5-border-btn); box-shadow: var(--p5-shadow-btn);
+    display: inline-flex; align-items: center; gap: var(--p5-space-2); cursor: pointer;
+    transition: transform var(--p5-dur-press) var(--p5-ease-snap), box-shadow var(--p5-dur-press) var(--p5-ease-snap), background-color var(--p5-dur-press) ease;
+  }
+  .btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: var(--p5-shadow-btn-hover); }
+  .btn:active:not(:disabled), .btn.is-pressed { transform: translateY(var(--p5-press-depth)); box-shadow: var(--p5-shadow-btn-pressed); }
+  .btn:focus-visible, .btn.is-focus { outline: none; box-shadow: var(--p5-shadow-btn), var(--p5-focus-ring); }
+  .btn:disabled { opacity: .45; cursor: not-allowed; }
+  .btn-primary { background: var(--p5-brand); color: var(--p5-text-on-accent); }
+  .btn-neutral { background: var(--p5-surface-control); color: var(--p5-text); }
+  .btn-success { background: var(--p5-success-strong); color: var(--p5-text-on-accent); }
+  .btn-danger  { background: var(--p5-danger); color: #fff; }
+  kbd {
+    font: 700 10px/1 var(--p5-font-mono); padding: 3px 6px; border-radius: 4px;
+    background: rgb(0 0 0 / .2); color: inherit;
+  }
+  .btn-neutral kbd { background: var(--p5-bg); color: var(--p5-text-muted); }
+
+  /* ---- Selector segmentado ---- */
+  .seg { display: inline-flex; padding: 4px; gap: 4px; border-radius: var(--p5-radius-md); background: var(--p5-bg); border: 1px solid var(--p5-line); }
+  .seg button {
+    border: 0; background: transparent; color: var(--p5-text-muted); cursor: pointer;
+    font: 600 var(--p5-text-sm)/1 var(--p5-font-sans); padding: 10px 12px; border-radius: var(--p5-radius-sm); min-height: 36px;
+  }
+  .seg button[aria-pressed="true"] { background: var(--p5-success-strong); color: var(--p5-text-on-accent); font-weight: 700; }
+
+  /* ---- Marcador ---- */
+  .score {
+    display: inline-flex; align-items: center; gap: var(--p5-space-3);
+    background: var(--p5-surface-raised); border: 2px solid var(--p5-ink); box-shadow: var(--p5-shadow-scoreboard);
+    border-radius: var(--p5-radius-lg); padding: 6px 14px; font-family: var(--p5-font-display); font-weight: 700;
+  }
+  .score .goals { display: inline-flex; gap: 8px; align-items: center; padding: 2px 10px; border-radius: var(--p5-radius-md); background: var(--p5-bg); border: 1px solid var(--p5-line); font-size: var(--p5-text-2xl); }
+  .score .h { color: var(--p5-brand); } .score .a { color: var(--p5-danger-soft); }
+  .score .clock { font-family: var(--p5-font-mono); color: var(--p5-success); border-left: 1px solid var(--p5-line); padding-left: 12px; }
+
+  /* ---- Tarjeta de equipo ---- */
+  .team { text-align: center; }
+  .team .sub { color: var(--p5-brand); font-size: var(--p5-text-xs); font-weight: 600; }
+  .team .name { font-family: var(--p5-font-display); font-size: var(--p5-text-lg); font-weight: 700; margin-top: 6px; }
+  .dots { display: flex; justify-content: center; gap: 8px; margin-top: 10px; }
+  .dots span { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--p5-ink); }
+  .dots span.on { outline: 2px solid #fff; outline-offset: 1px; }
+
+  /* ---- Controles táctiles ---- */
+  .pad-demo {
+    display: flex; justify-content: space-between; align-items: flex-end; gap: var(--p5-space-4);
+    background: linear-gradient(180deg, #1f5131, #17402a); border-radius: var(--p5-radius-lg);
+    border: var(--p5-border-card); padding: var(--p5-space-5) var(--p5-space-4); min-height: 240px;
+  }
+  .stick {
+    width: var(--p5-joystick); height: var(--p5-joystick); border-radius: 50%;
+    background: rgb(18 19 22 / .65); border: 2px solid rgb(255 255 255 / .25);
+    display: grid; place-items: center; position: relative; flex-shrink: 0;
+  }
+  .stick::before { content: ""; position: absolute; inset: 12px; border-radius: 50%; border: 1px dashed rgb(255 255 255 / .2); }
+  .stick i { width: 52px; height: 52px; border-radius: 50%; background: rgb(255 255 255 / .9); border: 2px solid var(--p5-ink); transform: translate(14px,-8px); }
+  .face {
+    display: grid; grid-template-columns: repeat(3, var(--p5-touch-action)); grid-template-rows: repeat(3, var(--p5-touch-action));
+    gap: 2px; flex-shrink: 0;
+  }
+  .act {
+    width: var(--p5-touch-action); height: var(--p5-touch-action); border-radius: var(--p5-radius-full);
+    border: var(--p5-border-btn); box-shadow: var(--p5-shadow-btn);
+    font: 700 var(--p5-text-xs)/1.05 var(--p5-font-display); color: var(--p5-text-on-accent);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    text-align: center; cursor: pointer; padding: 0;
+  }
+  .act small { display: block; font: 700 9px/1 var(--p5-font-mono); opacity: .7; margin-top: 2px; }
+  .act-y { grid-area: 1 / 2; background: var(--p5-btn-y); }
+  .act-x { grid-area: 2 / 1; background: var(--p5-btn-x); }
+  .act-b { grid-area: 2 / 3; background: var(--p5-btn-b); color: #fff; width: var(--p5-touch-action-main); height: var(--p5-touch-action-main); margin: -6px; }
+  .act-a { grid-area: 3 / 2; background: var(--p5-btn-a); }
+  .act.is-pressed { transform: translateY(var(--p5-press-depth)); box-shadow: var(--p5-shadow-btn-pressed); }
+  .note { font-size: var(--p5-text-xs); color: var(--p5-text-subtle); margin-top: var(--p5-space-3); }
+
+  /* ---- Modal ---- */
+  .modal { max-width: 360px; margin: 0 auto; text-align: center; border-radius: var(--p5-radius-xl); }
+  .modal h3 { font-size: var(--p5-text-4xl); color: var(--p5-brand); }
+  .modal p { color: var(--p5-text-muted); font-size: var(--p5-text-sm); }
+  .stack { display: grid; gap: var(--p5-space-3); margin-top: var(--p5-space-4); }
+  .stack .btn { justify-content: center; }
+
+  /* ---- Callout de juego ---- */
+  .callout { font: 700 var(--p5-text-2xl)/1 var(--p5-font-display); color: var(--p5-success); -webkit-text-stroke: 1.5px var(--p5-ink); paint-order: stroke fill; transform: rotate(-4deg); display: inline-block; }
+
+  @media (max-width: 480px) {
+    .pad-demo { padding: var(--p5-space-4) var(--p5-space-3); }
+    :root { --p5-touch-action: 56px; --p5-touch-action-main: 66px; --p5-joystick: 108px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <img src="assets/logo.svg" alt="Logo provisorio de Potrero 5" width="220" height="61" />
+    <div class="meta">
+      Sistema de diseño · <strong>Revisión 1</strong> · <span class="tag">APROBADO 2026-12-01</span><br />
+      Basado en el estilo actual del juego (sin rebrand)
+    </div>
+  </header>
+
+  <h2>Colores</h2>
+  <p>Fondo oscuro tipo estadio de noche, contornos negros y acentos saturados.</p>
+  <div class="grid g-swatch">
+    <div class="swatch"><i style="background:var(--p5-bg)"></i><div>Fondo<code>--p5-bg</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-surface-raised)"></i><div>Tarjeta<code>--p5-surface-raised</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-surface-control)"></i><div>Control<code>--p5-surface-control</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-ink)"></i><div>Tinta / contorno<code>--p5-ink</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-brand)"></i><div>Marca<code>--p5-brand</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-success)"></i><div>Éxito / activo<code>--p5-success</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-danger)"></i><div>Patear / peligro<code>--p5-danger</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-btn-y)"></i><div>Botón Y<code>--p5-btn-y</code></div></div>
+  </div>
+  <div class="grid g-swatch" style="margin-top:var(--p5-space-4)">
+    <div class="swatch"><i style="background:var(--p5-team-tigres)"></i><div>Tigres del Barrio<code>--p5-team-tigres</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-team-celeste)"></i><div>Rayo Celeste<code>--p5-team-celeste</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-team-furia)"></i><div>Furia Roja<code>--p5-team-furia</code></div></div>
+    <div class="swatch"><i style="background:var(--p5-team-dragones)"></i><div>Dragones Violeta<code>--p5-team-dragones</code></div></div>
+  </div>
+
+  <h2>Tipografía</h2>
+  <p>Fredoka para títulos y botones, Plus Jakarta Sans para texto, JetBrains Mono para reloj y teclas.</p>
+  <div class="card">
+    <div style="font:700 var(--p5-text-hero)/1.05 var(--p5-font-display)">Fútbol 5 Caricatura</div>
+    <p style="margin:.6rem 0 0;color:var(--p5-text-muted)">Elegí tu club, seleccioná la cancha y salí a gambetear contra la IA o contra amigos online.</p>
+    <div class="row" style="margin-top:1rem">
+      <span style="font:700 var(--p5-text-2xl) var(--p5-font-mono);color:var(--p5-success)">02:00</span>
+      <span class="callout">¡ATAJADÓN!</span>
+    </div>
+  </div>
+
+  <h2>Botones</h2>
+  <p>Contorno negro y sombra dura. Al apretar se hunden. El foco visible es nuevo: el juego hoy no lo muestra.</p>
+  <div class="card">
+    <div class="card-label">Variantes</div>
+    <div class="row">
+      <button class="btn btn-primary">Jugar partido</button>
+      <button class="btn btn-neutral">Pase <kbd>Espacio</kbd></button>
+      <button class="btn btn-success">Crear sala</button>
+      <button class="btn btn-danger">Salir</button>
+    </div>
+    <div class="card-label" style="margin-top:1rem">Estados</div>
+    <div class="row">
+      <button class="btn btn-primary">Normal</button>
+      <button class="btn btn-primary is-pressed">Apretado</button>
+      <button class="btn btn-primary is-focus">Con foco</button>
+      <button class="btn btn-primary" disabled>Deshabilitado</button>
+    </div>
+  </div>
+
+  <h2>Selección y partido</h2>
+  <p>Selector segmentado, tarjeta de equipo y marcador del partido.</p>
+  <div class="grid g-2">
+    <div class="card">
+      <div class="card-label">Dificultad</div>
+      <div class="seg" role="group" aria-label="Dificultad">
+        <button aria-pressed="false">Amistoso</button>
+        <button aria-pressed="true">Barrial</button>
+        <button aria-pressed="false">Campeones</button>
+      </div>
+      <div class="card-label" style="margin-top:1rem">Marcador</div>
+      <div class="score">
+        <span>TIG</span>
+        <span class="goals"><span class="h">2</span><span style="color:#71717a">-</span><span class="a">1</span></span>
+        <span>RAY</span>
+        <span class="clock">01:24</span>
+      </div>
+    </div>
+    <div class="card team">
+      <div class="sub">Tu equipo (local)</div>
+      <svg width="64" height="64" viewBox="0 0 48 48" fill="none" aria-hidden="true" style="margin-top:8px">
+        <path d="M8 7C8 5.9 8.9 5 10 5H38C39.1 5 40 5.9 40 7V22C40 32.5 29.5 40.2 24 43C18.5 40.2 8 32.5 8 22V7Z" fill="#F59E0B" stroke="#141B29" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M19 6.5H29V39.2C27.2 40.6 25.4 41.6 24 42.3C22.6 41.6 20.8 40.6 19 39.2V6.5Z" fill="#1E293B"/>
+        <path d="M16 16L24 12L32 16L29 27L24 31L19 27L16 16Z" fill="#FACC15" stroke="#141B29" stroke-width="2.5" stroke-linejoin="round"/>
+        <path d="M8 7C8 5.9 8.9 5 10 5H38C39.1 5 40 5.9 40 7V22C40 32.5 29.5 40.2 24 43C18.5 40.2 8 32.5 8 22V7Z" stroke="#141B29" stroke-width="3" stroke-linejoin="round"/>
+      </svg>
+      <div class="name">Tigres del Barrio</div>
+      <div class="dots">
+        <span class="on" style="background:var(--p5-team-tigres)"></span>
+        <span style="background:var(--p5-team-celeste)"></span>
+        <span style="background:var(--p5-team-furia)"></span>
+        <span style="background:var(--p5-team-dragones)"></span>
+      </div>
+    </div>
+  </div>
+
+  <h2>Controles táctiles</h2>
+  <p>Joystick a la izquierda y 4 botones de acción en rombo, como un joystick de consola. Cada posición tiene un color fijo.</p>
+  <div class="pad-demo">
+    <div class="stick" aria-label="Joystick de movimiento"><i></i></div>
+    <div class="face">
+      <button class="act act-y">Cambiar<small>Y</small></button>
+      <button class="act act-x">Gambeta<small>X</small></button>
+      <button class="act act-b">Patear<small>B</small></button>
+      <button class="act act-a is-pressed">Pase<small>A</small></button>
+    </div>
+  </div>
+  <p class="note">Referencia de componente. Las etiquetas definitivas de cada botón y qué hacen con y sin pelota se definen en la maqueta del cambio de controles.</p>
+
+  <h2>Ventana emergente</h2>
+  <p>Pausa y fin de partido: tarjeta comic centrada con acciones apiladas.</p>
+  <div class="card modal">
+    <h3>Pausa</h3>
+    <p>El partido está detenido.</p>
+    <div class="stack">
+      <button class="btn btn-primary">Seguir jugando</button>
+      <button class="btn btn-neutral">Reiniciar</button>
+      <button class="btn btn-danger">Volver al menú</button>
+    </div>
+  </div>
+</div>
+</body>
+</html>

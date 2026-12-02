@@ -1,19 +1,18 @@
 import { PitchId } from './pitches';
 import {
+  GameMode,
   GameSoundEvent,
   InputState,
   OnlineRoomState,
   OnlineRoomSummary,
   SimulationState,
   TeamId,
+  TeamSide,
 } from './types';
 
 export type OnlineServerMessage =
   | { type: 'room:list'; rooms: OnlineRoomSummary[] }
-  | { type: 'room:joined'; room: OnlineRoomState }
-  | { type: 'room:updated'; room: OnlineRoomState }
-  | { type: 'room:opponent_left'; room: OnlineRoomState }
-  | { type: 'room:closed'; reason: string }
+  | { type: 'room:state'; room: OnlineRoomState }
   | { type: 'room:error'; message: string }
   | { type: 'game:start'; room: OnlineRoomState; sim: SimulationState }
   | {
@@ -91,15 +90,19 @@ export class OnlineClient {
     this.send({ type: 'room:list' });
   }
 
-  createRoom(hostName: string, homeTeam: TeamId, pitchId: PitchId, duration: number) {
-    this.send({ type: 'room:create', hostName, homeTeam, pitchId, duration });
+  createRoom(name: string, config: { mode: GameMode; homeTeam: TeamId; awayTeam: TeamId; pitchId: PitchId; duration: number }) {
+    this.send({ type: 'room:create', name, ...config });
   }
 
-  joinRoom(code: string, guestName: string, awayTeam: TeamId) {
-    this.send({ type: 'room:join', code, guestName, awayTeam });
+  joinRoom(code: string, name: string) {
+    this.send({ type: 'room:join', code, name });
   }
 
-  updateConfig(payload: { homeTeam?: TeamId; awayTeam?: TeamId; pitchId?: PitchId; duration?: number }) {
+  takeSlot(side: TeamSide, index: number) {
+    this.send({ type: 'room:take_slot', side, index });
+  }
+
+  updateConfig(payload: { mode?: GameMode; homeTeam?: TeamId; awayTeam?: TeamId; pitchId?: PitchId; duration?: number }) {
     this.send({ type: 'room:update_config', ...payload });
   }
 
@@ -109,6 +112,14 @@ export class OnlineClient {
 
   rematch() {
     this.send({ type: 'room:rematch' });
+  }
+
+  kickoffNow() {
+    this.send({ type: 'room:kickoff' });
+  }
+
+  switchTeam() {
+    this.send({ type: 'room:switch_team' });
   }
 
   leaveRoom() {

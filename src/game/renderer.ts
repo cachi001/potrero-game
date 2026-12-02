@@ -29,33 +29,51 @@ function drawRoundedRect(
   ctx.roundRect(x, y, w, h, r);
 }
 
-function drawGraphicBoard(
+
+/** Cartel LED: franjas suaves del color de la cancha; en el gol, ¡GOOOL! corriendo y titilando. */
+function drawLedBoard(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
   w: number,
   h: number,
-  primary: string,
-  accent: string
+  pitch: PitchConfig,
+  sim: SimulationState,
+  nowSec: number,
+  direction: 1 | -1
 ) {
+  const goal = sim.goalFreezeTimer > 0;
   ctx.save();
-  ctx.fillStyle = primary;
-  ctx.strokeStyle = INK;
-  ctx.lineWidth = 2.5;
+  ctx.fillStyle = pitch.board.bg;
   drawRoundedRect(ctx, x, y, w, h, 4);
   ctx.fill();
   ctx.clip();
 
-  // Clean diagonal stadium chevron stripes (no text or button labels!)
-  ctx.fillStyle = accent;
-  for (let sx = -20; sx < w + 20; sx += 34) {
-    ctx.beginPath();
-    ctx.moveTo(x + sx, y + h);
-    ctx.lineTo(x + sx + 14, y + h);
-    ctx.lineTo(x + sx + 24, y);
-    ctx.lineTo(x + sx + 10, y);
-    ctx.closePath();
-    ctx.fill();
+  if (goal) {
+    const flash = Math.sin(nowSec * 14) > 0;
+    ctx.fillStyle = flash ? pitch.board.text : pitch.board.stripe;
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = flash ? pitch.board.bg : pitch.board.text;
+    ctx.font = '800 13px "Fredoka", sans-serif';
+    ctx.textBaseline = 'middle';
+    const text = '¡GOOOL!';
+    const step = 150;
+    const offset = ((nowSec * 160 * direction) % step + step) % step;
+    for (let tx = x - step + offset; tx < x + w + step; tx += step) {
+      ctx.fillText(text, tx, y + h / 2 + 1);
+    }
+  } else {
+    ctx.fillStyle = pitch.board.stripe;
+    const offset = (nowSec * 12 * direction) % 34;
+    for (let sx = -40 + offset; sx < w + 40; sx += 34) {
+      ctx.beginPath();
+      ctx.moveTo(x + sx, y + h);
+      ctx.lineTo(x + sx + 14, y + h);
+      ctx.lineTo(x + sx + 24, y);
+      ctx.lineTo(x + sx + 10, y);
+      ctx.closePath();
+      ctx.fill();
+    }
   }
   ctx.restore();
 
@@ -65,11 +83,138 @@ function drawGraphicBoard(
   ctx.stroke();
 }
 
+// ---------- Tribunas ----------
+
+const PAPELITOS = ['#FACC15', '#38BDF8', '#F472B6', '#A3E635', '#FB923C', '#FFFFFF', '#A78BFA'];
+
+/** Número pseudoaleatorio fijo a partir de una semilla (para que las tribunas no titilen). */
+function hash(n: number): number {
+  const x = Math.sin(n * 127.1) * 43758.5453;
+  return x - Math.floor(x);
+}
+
+/**
+ * Un trapo (bandera de hinchada) con franjas de los colores del club, que flamea.
+ * Horizontal en las tribunas de arriba y abajo, vertical a los costados.
+ */
+function drawTrapo(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  colors: string[],
+  nowSec: number,
+  seed: number,
+  vertical: boolean,
+  excitement: number
+) {
+  const amp = 1.5 + excitement * 3.5;
+  const segs = 8;
+  const wave = (i: number) => Math.sin(nowSec * (3 + excitement * 4) + seed + i * 0.9) * amp;
+  ctx.save();
+  ctx.beginPath();
+  if (!vertical) {
+    for (let i = 0; i <= segs; i++) ctx.lineTo(x + (w * i) / segs, y + wave(i));
+    for (let i = segs; i >= 0; i--) ctx.lineTo(x + (w * i) / segs, y + h + wave(i));
+  } else {
+    for (let i = 0; i <= segs; i++) ctx.lineTo(x + wave(i), y + (h * i) / segs);
+    for (let i = segs; i >= 0; i--) ctx.lineTo(x + w + wave(i), y + (h * i) / segs);
+  }
+  ctx.closePath();
+  ctx.save();
+  ctx.clip();
+  const n = colors.length;
+  for (let k = 0; k < n * 2; k++) {
+    ctx.fillStyle = colors[k % n];
+    if (!vertical) ctx.fillRect(x + (w * k) / (n * 2), y - 10, w / (n * 2) + 1, h + 20);
+    else ctx.fillRect(x - 10, y + (h * k) / (n * 2), w + 20, h / (n * 2) + 1);
+  }
+  ctx.restore();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+/** Escalones de tribuna en un rectángulo, con trapos de los dos equipos y papelitos. */
+function drawStandBlock(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  vertical: boolean,
+  teams: [TeamConfig, TeamConfig],
+  sim: SimulationState,
+  nowSec: number,
+  seedBase: number
+) {
+  if (w < 10 || h < 10) return;
+  const excitement = sim.crowdExcitement;
+  // Escalones
+  const steps = 3;
+  for (let i = 0; i < steps; i++) {
+    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.18)';
+    if (!vertical) ctx.fillRect(x, y + (h * i) / steps, w, h / steps);
+    else ctx.fillRect(x + (w * i) / steps, y, w / steps, h);
+  }
+  // Trapos alternando los dos clubes
+  const len = vertical ? h : w;
+  const thick = (vertical ? w : h) * 0.5;
+  const trapoLen = 150;
+  let i = 0;
+  for (let p = 14; p + 60 < len; p += trapoLen + 26 + hash(seedBase + i) * 40) {
+    const team = teams[(i + seedBase) % 2];
+    const colors = [team.primaryColor, team.secondaryColor];
+    const l = Math.min(trapoLen - hash(seedBase + i * 3) * 50, len - p - 10);
+    if (!vertical) drawTrapo(ctx, x + p, y + (h - thick) / 2, l, thick, colors, nowSec, seedBase + i, false, excitement);
+    else drawTrapo(ctx, x + (w - thick) / 2, y + p, thick, l, colors, nowSec, seedBase + i, true, excitement);
+    i++;
+  }
+  // Papelitos: siempre algunos; en el gol, lluvia.
+  const goal = sim.goalFreezeTimer > 0;
+  const count = Math.round((w * h) / (goal ? 260 : 1400));
+  for (let k = 0; k < count; k++) {
+    const hx = hash(seedBase * 31 + k);
+    const hy = hash(seedBase * 17 + k * 7);
+    const fall = goal ? (nowSec * (40 + hx * 60)) % h : 0;
+    const px = x + hx * w + Math.sin(nowSec * 2 + k) * 3;
+    const py = vertical ? y + ((hy * h + fall) % h) : y + ((hy * h + fall) % h);
+    ctx.save();
+    ctx.translate(px, py);
+    ctx.rotate(nowSec * (1 + hx * 3) + k);
+    ctx.fillStyle = PAPELITOS[k % PAPELITOS.length];
+    ctx.fillRect(-2.5, -1.5, 5, 3);
+    ctx.restore();
+  }
+}
+
+function drawStands(
+  ctx: CanvasRenderingContext2D,
+  sim: SimulationState,
+  nowSec: number,
+  teams: [TeamConfig, TeamConfig],
+  ext: { left: number; right: number; top: number; bottom: number }
+) {
+  const topH = FIELD_TOP - 26;
+  const bottomY = FIELD_BOTTOM + 26;
+  // Arriba y abajo (de punta a punta de lo que se ve)
+  drawStandBlock(ctx, ext.left, ext.top, ext.right - ext.left, topH - ext.top, false, teams, sim, nowSec, 1);
+  drawStandBlock(ctx, ext.left, bottomY, ext.right - ext.left, ext.bottom - bottomY, false, teams, sim, nowSec, 2);
+  // Costados, detrás de los arcos
+  const sideW = FIELD_LEFT - GOAL_DEPTH - 12;
+  drawStandBlock(ctx, ext.left, topH, sideW - ext.left, bottomY - topH, true, teams, sim, nowSec, 3);
+  drawStandBlock(ctx, PITCH_W - sideW, topH, ext.right - (PITCH_W - sideW), bottomY - topH, true, teams, sim, nowSec, 4);
+}
+
 function drawPitchAndStadium(
   ctx: CanvasRenderingContext2D,
   sim: SimulationState,
   pitch: PitchConfig,
-  nowSec: number
+  nowSec: number,
+  teams: [TeamConfig, TeamConfig],
+  extents: { left: number; right: number; top: number; bottom: number }
 ) {
   // Stadium apron background
   ctx.fillStyle = pitch.apronColor;
@@ -106,45 +251,12 @@ function drawPitchAndStadium(
     }
   }
 
-  // Animated cartoon spectators in top & bottom bleachers
-  const jumpSpeed = 3.5 + sim.crowdExcitement * 7;
-  const jumpAmp = 2 + sim.crowdExcitement * 5;
-  for (const s of sim.spectators) {
-    const bounce = Math.abs(Math.sin(nowSec * jumpSpeed + s.phase)) * jumpAmp;
-    const sy = s.y - bounce;
+  // Tribunas con trapos y papelitos (arriba, abajo y a los costados si sobra lugar).
+  drawStands(ctx, sim, nowSec, teams, extents);
 
-    ctx.fillStyle = s.shirtColor;
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.arc(s.x, sy + 9, 10, Math.PI, 0);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = s.skinColor;
-    ctx.beginPath();
-    ctx.arc(s.x, sy, 7.5, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-
-    ctx.fillStyle = s.hairColor;
-    ctx.beginPath();
-    ctx.arc(s.x, sy - 2, 7.2, Math.PI, 0);
-    ctx.fill();
-  }
-
-  // Clean graphic perimeter boards (NO text/buttons on pitch borders)
-  const boardCount = 6;
-  const boardW = (FIELD_RIGHT - FIELD_LEFT) / boardCount;
-  for (let i = 0; i < boardCount; i++) {
-    const bx = FIELD_LEFT + i * boardW;
-    const c1 = pitch.boardPalette[i % pitch.boardPalette.length];
-    const c2 = pitch.boardPalette[(i + 1) % pitch.boardPalette.length];
-
-    drawGraphicBoard(ctx, bx + 2, FIELD_TOP - 21, boardW - 4, 16, c1, 'rgba(255,255,255,0.22)');
-    drawGraphicBoard(ctx, bx + 2, FIELD_BOTTOM + 5, boardW - 4, 16, c2, 'rgba(255,255,255,0.22)');
-  }
+  // Carteles LED alrededor de la cancha, del color de la cancha. Cuando hay gol dicen ¡GOOOL!
+  drawLedBoard(ctx, FIELD_LEFT + 2, FIELD_TOP - 22, FIELD_RIGHT - FIELD_LEFT - 4, 17, pitch, sim, nowSec, 1);
+  drawLedBoard(ctx, FIELD_LEFT + 2, FIELD_BOTTOM + 5, FIELD_RIGHT - FIELD_LEFT - 4, 17, pitch, sim, nowSec, -1);
 
   // Turf / Court surface
   ctx.save();
@@ -430,7 +542,9 @@ function drawCartoonPlayer(
   isControlledByRemote: boolean,
   hasBall: boolean,
   shotCharge: number,
-  nowSec: number
+  nowSec: number,
+  /** Apodo de otra persona que maneja a este jugador (online). */
+  remoteLabel: string | null = null
 ) {
   ctx.save();
   ctx.translate(p.x, p.y);
@@ -501,7 +615,10 @@ function drawCartoonPlayer(
   const bob = speed > 15 ? Math.abs(Math.sin(p.stridePhase * 2)) * 3 : 0;
   ctx.translate(0, -bob);
 
-  if (p.diveTimer > 0) {
+  if (p.slideTimer > 0) {
+    // Barrida: el cuerpo se tira hacia el costado del deslizamiento.
+    ctx.rotate((Math.cos(p.facing) >= 0 ? 1 : -1) * 1.15);
+  } else if (p.diveTimer > 0) {
     ctx.rotate(p.diveDirY * 0.65);
   } else if (p.skill === 'RULETA' && p.skillTimer > 0) {
     const spinAngle = (1 - p.skillTimer / 0.5) * Math.PI * 2 * p.skillDir;
@@ -651,6 +768,27 @@ function drawCartoonPlayer(
 
   ctx.restore();
 
+  // Aviso para leer la gambeta del rival: '!' sobre el jugador.
+  if (p.readWindow > 0) {
+    const pulse = 1 + Math.sin(nowSec * 30) * 0.12;
+    ctx.save();
+    ctx.translate(0, -58);
+    ctx.scale(pulse, pulse);
+    ctx.fillStyle = '#FACC15';
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 11, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = INK;
+    ctx.font = '800 15px "Fredoka", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('!', 0, 1);
+    ctx.restore();
+  }
+
   if (isControlledByMe) {
     const bounce = Math.sin(nowSec * 6) * 2;
     ctx.fillStyle = hasBall ? '#FACC15' : '#22C55E';
@@ -671,6 +809,14 @@ function drawCartoonPlayer(
     ctx.strokeText(p.name, 0, 26);
     ctx.fillStyle = '#FFFFFF';
     ctx.fillText(p.name, 0, 26);
+  } else if (remoteLabel) {
+    ctx.font = '700 10.5px "Plus Jakarta Sans", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = INK;
+    ctx.strokeText(remoteLabel, 0, -34);
+    ctx.fillStyle = '#FDA4AF';
+    ctx.fillText(remoteLabel, 0, -34);
   }
 
   ctx.restore();
@@ -736,21 +882,40 @@ function drawBall(ctx: CanvasRenderingContext2D, ball: Ball) {
   ctx.restore();
 }
 
+/** Cómo se ubica la cancha dentro del canvas (en píxeles CSS). Lo usa también el mouse para apuntar. */
+export function viewTransform(width: number, height: number) {
+  const scale = Math.min(width / PITCH_W, height / PITCH_H);
+  return {
+    scale,
+    offsetX: (width - PITCH_W * scale) / 2,
+    offsetY: (height - PITCH_H * scale) / 2,
+  };
+}
+
 export function renderSimulation(
   ctx: CanvasRenderingContext2D,
   sim: SimulationState,
   homeTeamId: TeamId,
   awayTeamId: TeamId,
   nowMs: number,
-  controlledSide: 'HOME' | 'AWAY' = 'HOME',
-  isOnline = false
+  /** Persona que mira la pantalla (su jugador se destaca). */
+  myControllerId: string | null = null,
+  /** Apodos de las personas, por id de controlador (online). */
+  names: Record<string, string> = {},
+  /** Tamaño del canvas en píxeles CSS: la cancha se ajusta y lo que sobra queda del color del estadio. */
+  view: { width: number; height: number } = { width: PITCH_W, height: PITCH_H }
 ) {
   const nowSec = nowMs / 1000;
   const homeTeam = TEAMS[homeTeamId];
   const awayTeam = TEAMS[awayTeamId];
   const pitch = PITCHES[sim.pitchId] || PITCHES.potrero;
+  const t = viewTransform(view.width, view.height);
 
   ctx.save();
+  ctx.fillStyle = pitch.apronColor;
+  ctx.fillRect(0, 0, view.width, view.height);
+  ctx.translate(t.offsetX, t.offsetY);
+  ctx.scale(t.scale, t.scale);
 
   if (sim.cameraShake > 0.2) {
     const sx = (Math.random() - 0.5) * sim.cameraShake;
@@ -758,7 +923,12 @@ export function renderSimulation(
     ctx.translate(sx, sy);
   }
 
-  drawPitchAndStadium(ctx, sim, pitch, nowSec);
+  drawPitchAndStadium(ctx, sim, pitch, nowSec, [homeTeam, awayTeam], {
+    left: -t.offsetX / t.scale,
+    right: PITCH_W + t.offsetX / t.scale,
+    top: -t.offsetY / t.scale,
+    bottom: PITCH_H + t.offsetY / t.scale,
+  });
 
   type DrawItem =
     | { kind: 'player'; y: number; player: Player }
@@ -772,9 +942,6 @@ export function renderSimulation(
   items.push({ kind: 'ball', y: sim.ball.y + 1 });
   items.sort((a, b) => a.y - b.y);
 
-  const myActiveId = controlledSide === 'HOME' ? sim.activeHomeId : sim.activeAwayId;
-  const remoteActiveId = controlledSide === 'HOME' ? sim.activeAwayId : sim.activeHomeId;
-  const myCharge = controlledSide === 'HOME' ? sim.shotChargeHome : sim.shotChargeAway;
 
   for (const item of items) {
     if (item.kind === 'ball') {
@@ -782,8 +949,9 @@ export function renderSimulation(
     } else {
       const p = item.player;
       const team = p.teamSide === 'HOME' ? homeTeam : awayTeam;
-      const isMe = p.id === myActiveId;
-      const isRemote = isOnline && p.id === remoteActiveId;
+      const controller = sim.controllers?.[p.id];
+      const isMe = controller !== undefined && controller === myControllerId;
+      const isRemote = controller !== undefined && !isMe;
       const hasBall = sim.ball.ownerId === p.id;
       drawCartoonPlayer(
         ctx,
@@ -792,8 +960,9 @@ export function renderSimulation(
         isMe,
         isRemote,
         hasBall,
-        isMe ? myCharge : 0,
-        nowSec
+        isMe ? p.shotCharge ?? 0 : 0,
+        nowSec,
+        isRemote ? names[controller!] ?? null : null
       );
     }
   }

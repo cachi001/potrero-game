@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>{brand} — Maqueta: controles nuevos</title>
+<link rel="icon" href="data:," />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=JetBrains+Mono:wght@600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" />
+<link rel="stylesheet" href="../../../../design-system/tokens.css" />
+<script src="../../../../design-system/brand.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--p5-bg); color: var(--p5-text); font-family: var(--p5-font-sans); -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: var(--p5-space-6) var(--p5-gutter-mobile) var(--p5-space-8); }
+  h1, h2, h3 { font-family: var(--p5-font-display); margin: 0; }
+  h1 { font-size: var(--p5-text-2xl); }
+  h2 { font-size: var(--p5-text-lg); margin: var(--p5-space-8) 0 var(--p5-space-2); }
+  .lead { color: var(--p5-text-subtle); font-size: var(--p5-text-sm); margin: 6px 0 0; }
+  .tag { display: inline-block; padding: 2px 8px; border-radius: var(--p5-radius-sm); background: var(--p5-surface-control); color: var(--p5-brand); font: 700 11px/1.4 var(--p5-font-sans); border: 1px dashed var(--p5-brand); }
+
+  /* ---------- Tabla de mapeo ---------- */
+  .map { width: 100%; border-collapse: separate; border-spacing: 0; background: var(--p5-surface-raised); border: var(--p5-border-card); box-shadow: var(--p5-shadow-card); border-radius: var(--p5-radius-lg); overflow: hidden; font-size: var(--p5-text-sm); }
+  .map th, .map td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--p5-line); vertical-align: middle; }
+  .map tr:last-child td { border-bottom: 0; }
+  .map th { font: 700 var(--p5-text-xs)/1 var(--p5-font-sans); color: var(--p5-text-subtle); text-transform: uppercase; letter-spacing: .05em; background: var(--p5-surface); }
+  .map td strong { font-family: var(--p5-font-display); }
+  .map .sub { display: block; color: var(--p5-text-subtle); font-size: var(--p5-text-xs); margin-top: 2px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .dot { width: 26px; height: 26px; border-radius: 50%; border: 2px solid var(--p5-ink); display: inline-grid; place-items: center; font: 700 12px/1 var(--p5-font-display); color: var(--p5-ink); flex-shrink: 0; }
+  .d-a { background: var(--p5-btn-a); } .d-b { background: var(--p5-btn-b); color: #fff; } .d-x { background: var(--p5-btn-x); } .d-y { background: var(--p5-btn-y); }
+  kbd { font: 700 11px/1 var(--p5-font-mono); padding: 3px 6px; border-radius: 4px; background: var(--p5-bg); color: var(--p5-text-muted); border: 1px solid var(--p5-line); }
+  .new { color: var(--p5-success); font-weight: 700; font-size: 11px; }
+  .map-scroll { overflow-x: auto; border-radius: var(--p5-radius-lg); }
+
+  /* ---------- Pantalla de partido ---------- */
+  .states { display: grid; gap: var(--p5-space-6); grid-template-columns: 1fr; }
+  .state-title { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-family: var(--p5-font-display); font-weight: 700; }
+  .badge { font: 700 11px/1 var(--p5-font-sans); padding: 5px 8px; border-radius: 999px; border: 2px solid var(--p5-ink); }
+  .b-con { background: var(--p5-brand); color: var(--p5-ink); }
+  .b-sin { background: var(--p5-surface-control); color: var(--p5-text); border-color: var(--p5-text-subtle); }
+
+  .screen { border: var(--p5-border-card); box-shadow: var(--p5-shadow-card); border-radius: var(--p5-radius-lg); overflow: hidden; background: var(--p5-bg); position: relative; }
+  .hud { display: flex; justify-content: center; align-items: center; background: var(--p5-surface); border-bottom: 1px solid var(--p5-line); padding: 6px; }
+  .score { display: inline-flex; align-items: center; gap: 10px; background: var(--p5-surface-raised); border: 2px solid var(--p5-ink); box-shadow: var(--p5-shadow-scoreboard); border-radius: var(--p5-radius-lg); padding: 4px 12px; font: 700 var(--p5-text-sm)/1 var(--p5-font-display); }
+  .score .g { font-size: var(--p5-text-lg); } .score .h { color: var(--p5-brand); } .score .a { color: var(--p5-danger-soft); }
+  .score .clock { font-family: var(--p5-font-mono); color: var(--p5-success); }
+
+  .pitch { position: relative; aspect-ratio: 5 / 3; margin: 8px; border-radius: var(--p5-radius-lg); border: 3px solid var(--p5-ink);
+    background: repeating-linear-gradient(90deg, #2f7d43 0 8.33%, #2a7140 8.33% 16.66%); overflow: hidden; }
+  .pitch::before { content: ""; position: absolute; inset: 7%; border: 2px solid rgb(255 255 255 / .7); border-radius: 6px; }
+  .pitch::after { content: ""; position: absolute; left: 50%; top: 7%; bottom: 7%; border-left: 2px solid rgb(255 255 255 / .7); }
+  .circle { position: absolute; left: 50%; top: 50%; width: 16%; aspect-ratio: 1; border: 2px solid rgb(255 255 255 / .7); border-radius: 50%; transform: translate(-50%, -50%); }
+  .pl { position: absolute; width: 3.2%; aspect-ratio: 1; border-radius: 50%; border: 2px solid var(--p5-ink); transform: translate(-50%, -50%); }
+  .home { background: var(--p5-team-tigres); } .away { background: var(--p5-team-celeste); }
+  .me::after { content: ""; position: absolute; left: 50%; top: -70%; transform: translateX(-50%); border: 6px solid transparent; border-top-color: var(--p5-brand); }
+  .ball { position: absolute; width: 1.7%; aspect-ratio: 1; border-radius: 50%; background: #fff; border: 2px solid var(--p5-ink); transform: translate(-50%, -50%); }
+
+  /* ---------- Controles (escritorio): barra inferior ---------- */
+  .footer { display: flex; align-items: center; justify-content: space-between; gap: var(--p5-space-4); background: var(--p5-surface); border-top: 1px solid var(--p5-line); padding: 8px 16px; }
+  .moves { display: flex; gap: 14px; font-size: var(--p5-text-xs); color: var(--p5-text-muted); flex-wrap: wrap; }
+  .moves strong { color: var(--p5-text); }
+  .legend { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .lbtn { display: inline-flex; align-items: center; gap: 8px; padding: 0 12px 0 6px; min-height: 40px; border-radius: var(--p5-radius-md); border: var(--p5-border-btn); box-shadow: var(--p5-shadow-btn); background: var(--p5-surface-control); font: 700 var(--p5-text-sm)/1 var(--p5-font-display); white-space: nowrap; }
+  .lbtn .dot { width: 26px; height: 26px; }
+  .lbtn.main { background: var(--p5-surface-control-hover); }
+
+  /* ---------- Controles (celular): joystick + rombo ---------- */
+  .touch { display: none; position: absolute; inset: auto 0 0 0; padding: 10px 12px 12px; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+  .stick { width: 96px; height: 96px; border-radius: 50%; background: rgb(18 19 22 / .65); border: 2px solid rgb(255 255 255 / .25); display: grid; place-items: center; position: relative; }
+  .stick::before { content: ""; position: absolute; inset: 10px; border-radius: 50%; border: 1px dashed rgb(255 255 255 / .2); }
+  .stick i { width: 42px; height: 42px; border-radius: 50%; background: rgb(255 255 255 / .9); border: 2px solid var(--p5-ink); }
+  .face { display: grid; grid-template-columns: repeat(3, 54px); grid-template-rows: repeat(3, 54px); }
+  .act { width: 54px; height: 54px; border-radius: 50%; border: var(--p5-border-btn); box-shadow: var(--p5-shadow-btn); display: flex; flex-direction: column; align-items: center; justify-content: center; font: 700 10.5px/1.05 var(--p5-font-display); color: var(--p5-ink); text-align: center; }
+  .act small { font: 700 8px/1 var(--p5-font-mono); opacity: .7; margin-top: 2px; }
+  .act-y { grid-area: 1 / 2; background: var(--p5-btn-y); }
+  .act-x { grid-area: 2 / 1; background: var(--p5-btn-x); }
+  .act-b { grid-area: 2 / 3; background: var(--p5-btn-b); color: #fff; width: 62px; height: 62px; margin: -4px; }
+  .act-a { grid-area: 3 / 2; background: var(--p5-btn-a); }
+
+  .notes { margin-top: var(--p5-space-6); background: var(--p5-surface-raised); border: var(--p5-border-card); box-shadow: var(--p5-shadow-card); border-radius: var(--p5-radius-lg); padding: var(--p5-space-4) var(--p5-space-5); font-size: var(--p5-text-sm); color: var(--p5-text-muted); }
+  .notes li { margin: 6px 0; }
+  .notes strong { color: var(--p5-text); }
+
+  @media (max-width: 640px) {
+    .map thead { display: none; }
+    .map, .map tbody, .map tr, .map td { display: block; width: 100%; }
+    .map tr { padding: 10px 12px; border-bottom: 1px solid var(--p5-line); }
+    .map tr:last-child { border-bottom: 0; }
+    .map td { border: 0; padding: 4px 0; }
+    .map td:nth-child(3)::before { content: "Con pelota: "; color: var(--p5-brand); font-weight: 700; font-size: var(--p5-text-xs); }
+    .map td:nth-child(4)::before { content: "Sin pelota: "; color: var(--p5-text-subtle); font-weight: 700; font-size: var(--p5-text-xs); }
+    .map td[colspan]::before { content: none; }
+  }
+  @media (min-width: 1024px) {
+    .states { grid-template-columns: 1fr 1fr; }
+  }
+  @media (max-width: 1023px) {
+    .footer { display: none; }
+    .touch { display: flex; }
+    .pitch { margin-bottom: 8px; }
+    .screen { padding-bottom: 0; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1><span data-brand-name>Potrero 5</span> · Controles nuevos</h1>
+  <p class="lead">Maqueta para aprobar · Sistema de diseño revisión 1 · <span class="tag">APROBACIÓN PENDIENTE</span></p>
+
+  <h2>Los 4 botones</h2>
+  <p class="lead" style="margin-bottom:12px">Como un joystick de consola: 4 botones en rombo y cada uno con color fijo. Lo que hacen cambia según tengas la pelota o no. En el teclado, las teclas <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> forman el mismo rombo.</p>
+  <div class="map-scroll">
+  <table class="map">
+    <thead><tr><th>Botón</th><th>Teclado</th><th>Con pelota</th><th>Sin pelota</th></tr></thead>
+    <tbody>
+      <tr>
+        <td><span class="chip"><span class="dot d-a">✕</span> Abajo</span></td>
+        <td><kbd>K</kbd> o <kbd>Espacio</kbd></td>
+        <td><strong>Pase</strong><span class="sub">Al compañero hacia donde apuntás</span></td>
+        <td><strong>Cambiar jugador</strong><span class="sub">Al compañero más cerca de la pelota</span></td>
+      </tr>
+      <tr>
+        <td><span class="chip"><span class="dot d-b">○</span> Derecha</span></td>
+        <td><kbd>L</kbd></td>
+        <td><strong>Patear</strong><span class="sub">Mantener para cargar potencia</span></td>
+        <td><strong>Quitar</strong><span class="sub">Entrada rápida hacia la pelota</span></td>
+      </tr>
+      <tr>
+        <td><span class="chip"><span class="dot d-x">□</span> Izquierda</span></td>
+        <td><kbd>J</kbd></td>
+        <td><strong>Gambeta</strong><span class="sub">Moviéndote: bicicleta · Quieto: ruleta</span></td>
+        <td><strong>Presionar</strong> <span class="new">NUEVO</span><span class="sub">Mantener: tu jugador va solo a marcar al que tiene la pelota</span></td>
+      </tr>
+      <tr>
+        <td><span class="chip"><span class="dot d-y">△</span> Arriba</span></td>
+        <td><kbd>I</kbd></td>
+        <td><strong>Sombrerito</strong><span class="sub">Globito por encima del rival</span></td>
+        <td><strong>Barrida</strong> <span class="new">NUEVO</span><span class="sub">Más larga que quitar; si fallás, quedás un momento en el piso</span></td>
+      </tr>
+      <tr>
+        <td><span class="chip">Mover</span></td>
+        <td><kbd>WASD</kbd> o flechas</td>
+        <td colspan="2">Correr fuerte: mantener <kbd>Shift</kbd>. En el celular, empujar el joystick hasta el borde.</td>
+      </tr>
+    </tbody>
+  </table>
+  </div>
+
+  <h2>En el partido</h2>
+  <p class="lead" style="margin-bottom:12px">Los botones mantienen su color y su lugar; solo cambia la etiqueta. En la compu, la barra de abajo muestra qué hace cada tecla en ese momento.</p>
+  <div class="states">
+    <!-- ESTADO 1: con pelota -->
+    <section>
+      <div class="state-title"><span class="badge b-con">CON PELOTA</span> Atacando</div>
+      <div class="screen">
+        <div class="hud"><div class="score">TIG <span class="g"><span class="h">1</span> - <span class="a">0</span></span> RAY <span class="clock">01:24</span></div></div>
+        <div class="pitch">
+          <div class="circle"></div>
+          <span class="pl home" style="left:9%;top:50%"></span>
+          <span class="pl home" style="left:26%;top:32%"></span>
+          <span class="pl home" style="left:30%;top:70%"></span>
+          <span class="pl home" style="left:48%;top:28%"></span>
+          <span class="pl home me" style="left:60%;top:52%"></span>
+          <span class="ball" style="left:62.4%;top:52%"></span>
+          <span class="pl away" style="left:91%;top:50%"></span>
+          <span class="pl away" style="left:76%;top:36%"></span>
+          <span class="pl away" style="left:74%;top:66%"></span>
+          <span class="pl away" style="left:66%;top:46%"></span>
+          <span class="pl away" style="left:55%;top:75%"></span>
+        </div>
+        <div class="footer">
+          <div class="moves"><span><strong>WASD</strong> Mover</span><span><strong>Shift</strong> Correr</span></div>
+          <div class="legend">
+            <span class="lbtn"><span class="dot d-a">✕</span>Pase <kbd>K</kbd></span>
+            <span class="lbtn main"><span class="dot d-b">○</span>Patear <kbd>L</kbd></span>
+            <span class="lbtn"><span class="dot d-x">□</span>Gambeta <kbd>J</kbd></span>
+            <span class="lbtn"><span class="dot d-y">△</span>Sombrerito <kbd>I</kbd></span>
+          </div>
+        </div>
+        <div class="touch">
+          <div class="stick"><i></i></div>
+          <div class="face">
+            <span class="act act-y">Sombre&shy;rito<small>△</small></span>
+            <span class="act act-x">Gambeta<small>□</small></span>
+            <span class="act act-b">Patear<small>○</small></span>
+            <span class="act act-a">Pase<small>✕</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ESTADO 2: sin pelota -->
+    <section>
+      <div class="state-title"><span class="badge b-sin">SIN PELOTA</span> Defendiendo</div>
+      <div class="screen">
+        <div class="hud"><div class="score">TIG <span class="g"><span class="h">1</span> - <span class="a">0</span></span> RAY <span class="clock">01:02</span></div></div>
+        <div class="pitch">
+          <div class="circle"></div>
+          <span class="pl home" style="left:9%;top:50%"></span>
+          <span class="pl home" style="left:24%;top:36%"></span>
+          <span class="pl home me" style="left:30%;top:58%"></span>
+          <span class="pl home" style="left:44%;top:30%"></span>
+          <span class="pl home" style="left:50%;top:66%"></span>
+          <span class="pl away" style="left:91%;top:50%"></span>
+          <span class="pl away" style="left:66%;top:40%"></span>
+          <span class="pl away" style="left:58%;top:60%"></span>
+          <span class="pl away" style="left:44%;top:46%"></span>
+          <span class="ball" style="left:41.6%;top:47%"></span>
+          <span class="pl away" style="left:36%;top:30%"></span>
+        </div>
+        <div class="footer">
+          <div class="moves"><span><strong>WASD</strong> Mover</span><span><strong>Shift</strong> Correr</span></div>
+          <div class="legend">
+            <span class="lbtn"><span class="dot d-a">✕</span>Cambiar <kbd>K</kbd></span>
+            <span class="lbtn main"><span class="dot d-b">○</span>Quitar <kbd>L</kbd></span>
+            <span class="lbtn"><span class="dot d-x">□</span>Presionar <kbd>J</kbd></span>
+            <span class="lbtn"><span class="dot d-y">△</span>Barrida <kbd>I</kbd></span>
+          </div>
+        </div>
+        <div class="touch">
+          <div class="stick"><i></i></div>
+          <div class="face">
+            <span class="act act-y">Barrida<small>△</small></span>
+            <span class="act act-x">Presio&shy;nar<small>□</small></span>
+            <span class="act act-b">Quitar<small>○</small></span>
+            <span class="act act-a">Cambiar<small>✕</small></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="notes">
+    <strong>Para decidir al aprobar</strong>
+    <ul>
+      <li><strong>Teclas nuevas:</strong> hoy patear es <kbd>K</kbd> y pase <kbd>J</kbd>/<kbd>Espacio</kbd>. Con el rombo <kbd>I</kbd><kbd>J</kbd><kbd>K</kbd><kbd>L</kbd> pase pasa a <kbd>K</kbd> y patear a <kbd>L</kbd>. <kbd>Espacio</kbd> sigue siendo pase.</li>
+      <li><strong>Gambetas:</strong> las 3 actuales entran en 2 botones: bicicleta y ruleta en □ (según te muevas o no) y sombrerito en △.</li>
+      <li><strong>Nuevo:</strong> "Presionar" y "Barrida" son acciones que hoy no existen. Si preferís no sumarlas ahora, esos dos botones quedan apagados sin pelota.</li>
+      <li><strong>Joystick real:</strong> con un joystick de PlayStation o Xbox conectado, ✕ ○ □ △ son esos mismos botones.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

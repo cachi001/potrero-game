@@ -1,0 +1,111 @@
+/*
+ * Potrero 5 — design tokens (Revision 1)
+ * Fuente: auditoría de src/index.css, src/components/*.tsx y src/game/teams.ts.
+ * Los valores replican lo que el juego ya usa; no es un rebrand.
+ * Cambiar un valor acá => subir "Revision:" en design-system/README.md.
+ */
+:root {
+  /* ---------- Color: superficies (oscuro, estilo estadio de noche) ---------- */
+  --p5-bg: #121316;            /* fondo general (index.css body) */
+  --p5-surface: #15171c;       /* barras HUD / footer */
+  --p5-surface-raised: #1c1e24;/* tarjetas, marcador */
+  --p5-surface-control: #262932;/* botones neutros */
+  --p5-surface-control-hover: #303440;
+  --p5-ink: #0b0c0e;           /* contorno "comic" y sombras duras */
+  --p5-ink-soft: #141b29;      /* contorno de escudos y dibujos del canvas */
+  --p5-line: rgb(255 255 255 / 0.10); /* separadores */
+
+  /* ---------- Color: texto ---------- */
+  --p5-text: #faf9f6;
+  --p5-text-muted: #d4d4d8;    /* zinc-300 */
+  --p5-text-subtle: #a1a1aa;   /* zinc-400 */
+  --p5-text-on-accent: #0b0c0e;
+
+  /* ---------- Color: acentos (semánticos) ---------- */
+  --p5-brand: #fbbf24;         /* amber-400: logo, selección, acción principal */
+  --p5-brand-hover: #fcd34d;   /* amber-300 */
+  --p5-success: #34d399;       /* emerald-400: reloj, conectado, "activo" */
+  --p5-success-strong: #10b981;/* emerald-500 */
+  --p5-danger: #f43f5e;        /* rose-500: patear / salir */
+  --p5-danger-soft: #fb7185;   /* rose-400: goles visitante, errores */
+  --p5-warm: #fb923c;          /* orange-400: sombrerito */
+
+  /* ---------- Color: botones de acción (controles de juego) ---------- */
+  /* Mapeo estilo joystick: 4 botones de cara, cada uno con color fijo. */
+  --p5-btn-a: var(--p5-success);   /* abajo  — Pase */
+  --p5-btn-b: var(--p5-danger);    /* derecha — Patear / Quitar */
+  --p5-btn-x: var(--p5-brand);     /* izquierda — Gambeta */
+  --p5-btn-y: #38bdf8;             /* arriba — Cambiar / Globo (sky-400) */
+
+  /* ---------- Color: equipos (src/game/teams.ts) ---------- */
+  --p5-team-tigres: #f59e0b;
+  --p5-team-celeste: #0ea5e9;
+  --p5-team-furia: #ef4444;
+  --p5-team-dragones: #8b5cf6;
+
+  /* ---------- Tipografía ---------- */
+  /* Se cargan de Google Fonts en index.html; las alternativas locales evitan depender de la red. */
+  --p5-font-display: "Fredoka", ui-rounded, "Arial Rounded MT Bold", system-ui, sans-serif;
+  --p5-font-sans: "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --p5-font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --p5-text-xs: 0.75rem;   /* 12 */
+  --p5-text-sm: 0.875rem;  /* 14 */
+  --p5-text-base: 1rem;    /* 16 */
+  --p5-text-lg: 1.125rem;  /* 18 */
+  --p5-text-2xl: 1.5rem;   /* 24 */
+  --p5-text-4xl: 2.25rem;  /* 36 */
+  --p5-text-hero: clamp(2rem, 5vw, 3.25rem);
+  --p5-weight-medium: 500;
+  --p5-weight-semibold: 600;
+  --p5-weight-bold: 700;
+
+  /* ---------- Espaciado (escala de 4px, como Tailwind) ---------- */
+  --p5-space-1: 0.25rem;
+  --p5-space-2: 0.5rem;
+  --p5-space-3: 0.75rem;
+  --p5-space-4: 1rem;
+  --p5-space-5: 1.25rem;
+  --p5-space-6: 1.5rem;
+  --p5-space-8: 2rem;
+  --p5-gutter-mobile: 1rem;
+
+  /* ---------- Radios ---------- */
+  --p5-radius-sm: 0.5rem;   /* rounded-lg */
+  --p5-radius-md: 0.75rem;  /* rounded-xl — botones */
+  --p5-radius-lg: 1rem;     /* rounded-2xl — tarjetas, marcador */
+  --p5-radius-xl: 1.5rem;   /* rounded-3xl — paneles grandes */
+  --p5-radius-full: 9999px; /* botones de acción táctiles, joystick */
+
+  /* ---------- Bordes y sombras "comic" ---------- */
+  --p5-border-card: 3px solid var(--p5-ink);
+  --p5-border-btn: 2.5px solid var(--p5-ink);
+  --p5-shadow-card: 0 5px 0 var(--p5-ink);
+  --p5-shadow-btn: 0 4px 0 var(--p5-ink);
+  --p5-shadow-btn-hover: 0 5px 0 var(--p5-ink);
+  --p5-shadow-btn-pressed: 0 1px 0 var(--p5-ink);
+  --p5-shadow-scoreboard: 0 3px 0 var(--p5-ink);
+
+  /* ---------- Tamaños táctiles ---------- */
+  --p5-touch-min: 44px;        /* mínimo accesible */
+  --p5-touch-action: 64px;     /* botones de cara en celular */
+  --p5-touch-action-main: 76px;/* botón principal (patear/quitar) */
+  --p5-joystick: 120px;
+
+  /* ---------- Foco (nuevo: el juego hoy no muestra foco visible) ---------- */
+  --p5-focus-ring: 0 0 0 3px var(--p5-bg), 0 0 0 6px var(--p5-brand);
+
+  /* ---------- Movimiento ---------- */
+  --p5-ease-snap: cubic-bezier(0.16, 1, 0.3, 1);
+  --p5-dur-press: 120ms;
+  --p5-dur-ui: 200ms;
+  --p5-press-depth: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --p5-dur-press: 0ms;
+    --p5-dur-ui: 0ms;
+    --p5-press-depth: 0px;
+  }
+}

@@ -1,6 +1,6 @@
-import { Gamepad2, LogOut, Pause, Play, Volume2, VolumeX } from 'lucide-react';
+import { Gamepad2, Menu, Play, Volume2, VolumeX } from 'lucide-react';
 import { TEAMS } from '../game/teams';
-import { GameState, TeamId } from '../game/types';
+import { TeamId } from '../game/types';
 import { TeamCrest } from './TeamCrest';
 
 interface MatchHudProps {
@@ -9,15 +9,14 @@ interface MatchHudProps {
   homeGoals: number;
   awayGoals: number;
   timeRemaining: number;
-  gameState: GameState;
+  menuOpen: boolean;
   muted: boolean;
   isOnline: boolean;
   controlledSide: 'HOME' | 'AWAY';
   touchControlsEnabled: boolean;
   onToggleTouchControls: () => void;
-  onTogglePause: () => void;
+  onToggleMenu: () => void;
   onToggleMute: () => void;
-  onExitMatch: () => void;
 }
 
 function formatClock(seconds: number): string {
@@ -33,15 +32,14 @@ export function MatchHud({
   homeGoals,
   awayGoals,
   timeRemaining,
-  gameState,
+  menuOpen,
   muted,
   isOnline,
   controlledSide,
   touchControlsEnabled,
   onToggleTouchControls,
-  onTogglePause,
+  onToggleMenu,
   onToggleMute,
-  onExitMatch,
 }: MatchHudProps) {
   const home = TEAMS[homeTeam];
   const away = TEAMS[awayTeam];
@@ -123,106 +121,18 @@ export function MatchHud({
             {muted ? <VolumeX className="w-4 h-4 text-rose-400" /> : <Volume2 className="w-4 h-4 text-emerald-400" />}
           </button>
 
-          {isOnline ? (
-            <button
-              type="button"
-              onClick={onExitMatch}
-              className="comic-btn min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-500 text-white font-display text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
-            >
-              <LogOut className="w-4 h-4" />
-              <span className="hidden sm:inline">Salir</span>
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={onTogglePause}
-              className="comic-btn min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-[#0B0C0E] font-display text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
-            >
-              {gameState === 'PAUSED' ? <Play className="w-4 h-4 fill-[#0B0C0E]" /> : <Pause className="w-4 h-4 fill-[#0B0C0E]" />}
-              <span className="hidden sm:inline">{gameState === 'PAUSED' ? 'Seguir' : 'Pausa'}</span>
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={onToggleMenu}
+            aria-label={menuOpen ? 'Cerrar menú' : 'Abrir menú'}
+            title="Menú (Escape)"
+            className="comic-btn min-h-[38px] flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-400 text-[#0B0C0E] font-display text-xs sm:text-sm font-bold whitespace-nowrap cursor-pointer"
+          >
+            {menuOpen ? <Play className="w-4 h-4 fill-[#0B0C0E]" /> : <Menu className="w-4 h-4" />}
+            <span className="hidden sm:inline">{menuOpen ? 'Seguir' : 'Menú'}</span>
+          </button>
         </div>
       </div>
     </header>
-  );
-}
-
-interface ControlsFooterProps {
-  onSkillTrigger: (skill: 'BICICLETA' | 'RULETA' | 'SOMBRERITO') => void;
-  onPassTrigger: () => void;
-  onShootTrigger: () => void;
-}
-
-export function ControlsFooter({
-  onSkillTrigger,
-  onPassTrigger,
-  onShootTrigger,
-}: ControlsFooterProps) {
-  return (
-    <footer className="hidden lg:block w-full bg-[#15171C] border-t border-white/10 px-4 py-2 shrink-0">
-      <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
-        <div className="flex items-center gap-x-4 text-xs text-zinc-300">
-          <span>
-            <strong className="text-white">WASD / Flechas</strong> Mover
-          </span>
-          <span aria-hidden="true" className="text-zinc-600">·</span>
-          <span>
-            <strong className="text-white">Shift</strong> Pique
-          </span>
-          <span aria-hidden="true" className="text-zinc-600">·</span>
-          <span>
-            <strong className="text-white">K / X</strong> Mantener para potencia
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onPassTrigger}
-            className="comic-btn px-3 py-1.5 rounded-xl bg-[#262932] hover:bg-[#303440] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <span>Pase / Cambiar</span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-[#121316] text-zinc-300">Espacio</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={onShootTrigger}
-            className="comic-btn px-3 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <span>Patear</span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-rose-900 text-rose-100">K</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSkillTrigger('BICICLETA')}
-            className="comic-btn px-3 py-1.5 rounded-xl bg-amber-400 hover:bg-amber-300 text-[#0B0C0E] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <span>Bicicleta</span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/15 text-[#0B0C0E]">L</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSkillTrigger('RULETA')}
-            className="comic-btn px-3 py-1.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#0B0C0E] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <span>Ruleta</span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/15 text-[#0B0C0E]">U</kbd>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onSkillTrigger('SOMBRERITO')}
-            className="comic-btn px-3 py-1.5 rounded-xl bg-orange-400 hover:bg-orange-300 text-[#0B0C0E] text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
-          >
-            <span>Sombrerito</span>
-            <kbd className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-black/15 text-[#0B0C0E]">Q</kbd>
-          </button>
-        </div>
-      </div>
-    </footer>
   );
 }

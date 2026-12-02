@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../design-system/tokens.css";
 
 @theme {
   --font-display: "Fredoka", ui-rounded, system-ui, sans-serif;
@@ -49,5 +50,27 @@
 @media (prefers-reduced-motion: reduce) {
   .comic-btn {
     transition: none;
+  }
+}
+
+/* Pantalla de carga: pelota que pica */
+.loading-ball {
+  animation: loading-bounce 0.7s cubic-bezier(0.3, 0, 0.6, 1) infinite alternate;
+}
+.loading-ball-shadow {
+  animation: loading-shadow 0.7s cubic-bezier(0.3, 0, 0.6, 1) infinite alternate;
+}
+@keyframes loading-bounce {
+  from { transform: translateY(-56px) rotate(0deg); }
+  to { transform: translateY(0) rotate(170deg); }
+}
+@keyframes loading-shadow {
+  from { transform: scale(0.5); opacity: 0.4; }
+  to { transform: scale(1); opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loading-ball,
+  .loading-ball-shadow {
+    animation: none;
   }
 }

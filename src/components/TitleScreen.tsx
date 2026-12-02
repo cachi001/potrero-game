@@ -19,12 +19,15 @@ import { PITCH_LIST, PITCHES, PitchId } from '../game/pitches';
 import { TEAM_LIST, TEAMS } from '../game/teams';
 import {
   Difficulty,
+  GameMode,
   OnlineRoomState,
   OnlineRoomSummary,
   TeamId,
+  TeamSide,
 } from '../game/types';
 import { HowToPlayModal } from './HowToPlayModal';
 import { TeamCrest } from './TeamCrest';
+import { MODE_LABELS, TeamLobby } from './TeamLobby';
 
 interface TitleScreenProps {
   playMode: 'AI' | 'ONLINE';
@@ -52,14 +55,28 @@ interface TitleScreenProps {
   onCreateOnlineRoom: () => void;
   onJoinOnlineRoom: (code: string) => void;
   onUpdateOnlineConfig: (payload: {
+    mode?: GameMode;
     homeTeam?: TeamId;
     awayTeam?: TeamId;
     pitchId?: PitchId;
     duration?: number;
   }) => void;
+  onTakeSlot: (side: TeamSide, index: number) => void;
+  aiMode: GameMode;
+  onSelectAiMode: (mode: GameMode) => void;
+  onlineMode: GameMode;
+  onSelectOnlineMode: (mode: GameMode) => void;
   onStartOnlineMatch: () => void;
   onLeaveOnlineRoom: () => void;
+  onOpenControls: () => void;
 }
+
+/** Las tres formas de jugar, como tarjetas grandes en el inicio. */
+const MODE_CARDS = [
+  { id: 'AI', title: 'Partido rápido', text: 'Vos contra la IA. 3 vs 3 o 5 vs 5.', Icon: Gamepad2, badge: 'bg-amber-400', ring: 'outline-amber-400' },
+  { id: 'CREATE', title: 'Crear sala', text: 'Pasale el código a tus amigos. 1 vs 1, 3 vs 3 o 5 vs 5.', Icon: Plus, badge: 'bg-emerald-400', ring: 'outline-emerald-400' },
+  { id: 'JOIN', title: 'Unirse', text: 'Entrá con un código o a una sala abierta.', Icon: Users, badge: 'bg-sky-400', ring: 'outline-sky-400' },
+] as const;
 
 const HERO_IMG_SRC = '/src/assets/images/cartoon_futsal_hero_1794956468537.jpg';
 
@@ -122,10 +139,18 @@ export function TitleScreen({
   onUpdateOnlineConfig,
   onStartOnlineMatch,
   onLeaveOnlineRoom,
+  onOpenControls,
+  onTakeSlot,
+  aiMode,
+  onSelectAiMode,
+  onlineMode,
+  onSelectOnlineMode,
 }: TitleScreenProps) {
   const [imgError, setImgError] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
   const [joinCode, setJoinCode] = useState('');
+  /** Dentro de online: crear una sala o unirse a una. */
+  const [onlineTab, setOnlineTab] = useState<'CREATE' | 'JOIN'>('CREATE');
   const [copied, setCopied] = useState(false);
 
   const cycleTeam = (current: TeamId, dir: 1 | -1, blocked?: TeamId): TeamId => {
@@ -206,6 +231,13 @@ export function TitleScreen({
             >
               Cómo Jugar
             </button>
+            <button
+              type="button"
+              onClick={onOpenControls}
+              className="hover:text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Controles
+            </button>
           </nav>
 
           <div className="flex items-center gap-2.5 shrink-0">
@@ -233,44 +265,52 @@ export function TitleScreen({
 
       {/* Main Lobby Content */}
       <main className="relative z-10 flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-5 sm:py-7 flex flex-col gap-5">
-        {/* Game Mode Header & Segmented Switcher */}
-        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div>
-            <h1 className="font-display text-3xl sm:text-5xl font-bold text-white leading-tight [text-wrap:balance]">
-              Fútbol 5 Caricatura
-            </h1>
-            <p className="text-sm text-zinc-300 mt-1">
-              Elegí tu club, seleccioná la cancha y salí a gambetear contra la IA o contra amigos online.
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2 bg-[#1C1E24] p-1.5 rounded-2xl border-2 border-[#0B0C0E] self-start sm:self-auto shrink-0">
-            <button
-              type="button"
-              onClick={() => onChangePlayMode('AI')}
-              className={`min-h-[42px] px-4 py-2 rounded-xl font-display text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-                playMode === 'AI'
-                  ? 'bg-amber-400 text-[#0B0C0E]'
-                  : 'text-zinc-300 hover:text-white'
-              }`}
-            >
-              <Gamepad2 className="w-4 h-4" />
-              <span>Contra la IA</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => onChangePlayMode('ONLINE')}
-              className={`min-h-[42px] px-4 py-2 rounded-xl font-display text-sm font-bold flex items-center gap-2 transition-colors whitespace-nowrap cursor-pointer ${
-                playMode === 'ONLINE'
-                  ? 'bg-emerald-400 text-[#0B0C0E]'
-                  : 'text-zinc-300 hover:text-white'
-              }`}
-            >
-              <Globe className="w-4 h-4" />
-              <span>Online 1 vs 1</span>
-            </button>
-          </div>
+        {/* Título */}
+        <div>
+          <h1 className="font-display text-3xl sm:text-5xl font-bold text-white leading-tight [text-wrap:balance]">
+            Fútbol 5 Caricatura
+          </h1>
+          <p className="text-sm text-zinc-300 mt-1">
+            Elegí cómo jugar: contra la IA, armando una sala con amigos o entrando a una.
+          </p>
         </div>
+
+        {/* Los tres modos */}
+        {!onlineRoom && (
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4" role="tablist" aria-label="Modo de juego">
+            {MODE_CARDS.map((m) => {
+              const selected = m.id === 'AI' ? playMode === 'AI' : playMode === 'ONLINE' && onlineTab === m.id;
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={selected}
+                  onClick={() => {
+                    if (m.id === 'AI') onChangePlayMode('AI');
+                    else {
+                      setOnlineTab(m.id);
+                      onChangePlayMode('ONLINE');
+                    }
+                  }}
+                  className={`comic-btn text-left rounded-3xl p-4 sm:p-5 flex sm:flex-col items-center sm:items-start gap-3 cursor-pointer transition-colors ${
+                    selected ? `bg-[#262932] outline outline-4 outline-offset-2 ${m.ring}` : 'bg-[#1C1E24] hover:bg-[#23262E]'
+                  }`}
+                >
+                  <span
+                    className={`w-12 h-12 shrink-0 rounded-2xl border-[3px] border-[#0B0C0E] grid place-items-center text-[#0B0C0E] ${m.badge}`}
+                  >
+                    <m.Icon className="w-6 h-6" />
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block font-display text-xl sm:text-2xl font-bold text-white">{m.title}</span>
+                    <span className="block text-xs sm:text-sm text-zinc-400 mt-0.5">{m.text}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* MODE 1: OFFLINE VS AI */}
         {playMode === 'AI' && (
@@ -373,6 +413,26 @@ export function TitleScreen({
                         ))}
                       </div>
                     </div>
+
+                    <div>
+                      <span className="block text-xs font-semibold text-zinc-400 text-center mb-1.5">
+                        Jugadores por equipo
+                      </span>
+                      <div className="flex gap-1 bg-[#15171C] p-1 rounded-xl border border-[#0B0C0E]">
+                        {(['3v3', '5v5'] as const).map((m) => (
+                          <button
+                            key={m}
+                            type="button"
+                            onClick={() => onSelectAiMode(m)}
+                            className={`flex-1 min-h-[36px] px-2 rounded-lg text-xs font-bold whitespace-nowrap cursor-pointer ${
+                              aiMode === m ? 'bg-emerald-500 text-[#0B0C0E]' : 'text-zinc-300 hover:text-white'
+                            }`}
+                          >
+                            {MODE_LABELS[m]}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
                   </div>
                 </div>
 
@@ -466,11 +526,11 @@ export function TitleScreen({
             <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-1">
               <button
                 type="button"
-                onClick={() => setShowHelp(true)}
+                onClick={onOpenControls}
                 className="comic-btn w-full sm:w-auto min-h-[48px] px-5 py-3 rounded-2xl bg-[#1C1E24] hover:bg-[#262932] text-zinc-200 font-display text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
               >
                 <HelpCircle className="w-5 h-5 text-amber-400" />
-                <span>Controles y Regates</span>
+                <span>Controles</span>
               </button>
 
               <button
@@ -519,17 +579,36 @@ export function TitleScreen({
             )}
 
             {!onlineRoom ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+              <div className="grid grid-cols-1 gap-5">
                 {/* Create Room */}
-                <section className="lg:col-span-6 comic-card rounded-3xl bg-[#1C1E24] p-5 space-y-4">
+                {onlineTab === 'CREATE' && (
+                <section className="comic-card rounded-3xl bg-[#1C1E24] p-5 sm:p-6 space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="font-display text-xl font-bold text-amber-400">Crear Sala Nueva</h2>
-                    <span className="text-xs text-zinc-400">Jugás como Local</span>
+                    <span className="text-xs text-zinc-400">Después cada uno elige equipo y posición</span>
+                  </div>
+
+                  <div>
+                    <span className="block text-xs font-semibold text-zinc-300 mb-2">Modo</span>
+                    <div className="flex gap-1 bg-[#15171C] p-1 rounded-xl border border-[#0B0C0E]">
+                      {(Object.keys(MODE_LABELS) as GameMode[]).map((m) => (
+                        <button
+                          key={m}
+                          type="button"
+                          onClick={() => onSelectOnlineMode(m)}
+                          className={`flex-1 min-h-[40px] px-2 rounded-lg text-sm font-bold whitespace-nowrap cursor-pointer ${
+                            onlineMode === m ? 'bg-emerald-500 text-[#0B0C0E]' : 'text-zinc-300 hover:text-white'
+                          }`}
+                        >
+                          {MODE_LABELS[m]}
+                        </button>
+                      ))}
+                    </div>
                   </div>
 
                   {/* Pick Home Club */}
                   <div>
-                    <span className="block text-xs font-semibold text-zinc-300 mb-2">Tu Club</span>
+                    <span className="block text-xs font-semibold text-zinc-300 mb-2">Escudo del local</span>
                     <div className="grid grid-cols-2 gap-2">
                       {TEAM_LIST.map((t) => (
                         <button
@@ -581,11 +660,13 @@ export function TitleScreen({
                   </button>
                 </section>
 
+                )}
                 {/* Join Room by Code or Public List */}
-                <section className="lg:col-span-6 comic-card rounded-3xl bg-[#1C1E24] p-5 flex flex-col justify-between gap-4">
+                {onlineTab === 'JOIN' && (
+                <section className="comic-card rounded-3xl bg-[#1C1E24] p-5 sm:p-6 flex flex-col justify-between gap-4">
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <h2 className="font-display text-xl font-bold text-white">Unirse a un Rival</h2>
+                      <h2 className="font-display text-xl font-bold text-white">Unirse a una sala</h2>
                       <button
                         type="button"
                         onClick={onRefreshRooms}
@@ -622,7 +703,7 @@ export function TitleScreen({
                     </form>
 
                     <div className="space-y-2">
-                      <div className="text-xs font-semibold text-zinc-400">Salas abiertas esperando rival</div>
+                      <div className="text-xs font-semibold text-zinc-400">Salas abiertas (con lugar)</div>
                       {openRooms.length === 0 ? (
                         <div className="rounded-2xl bg-[#15171C] border border-white/10 p-6 text-center text-sm text-zinc-400">
                           No hay salas abiertas en este momento. Creá una y compartí el código o abrí otra pestaña para probar.
@@ -641,7 +722,7 @@ export function TitleScreen({
                                     {room.hostName} · <span className="font-mono text-amber-400">{room.code}</span>
                                   </div>
                                   <div className="text-xs text-zinc-400 truncate">
-                                    {PITCHES[room.pitchId]?.name || 'Potrero'} · {Math.round(room.duration / 60 * 10) / 10} min
+                                    {MODE_LABELS[room.mode]} · {room.playerCount}/{room.capacity} personas · {PITCHES[room.pitchId]?.name || 'Potrero'}{room.status === 'PLAYING' ? ' · en juego' : ''}
                                   </div>
                                 </div>
                               </div>
@@ -659,142 +740,16 @@ export function TitleScreen({
                     </div>
                   </div>
                 </section>
+                )}
               </div>
             ) : (
-              /* INSIDE ONLINE WAITING ROOM */
-              <section className="comic-card rounded-3xl bg-[#1C1E24] p-6 space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-white/10 pb-4">
-                  <div>
-                    <div className="text-xs font-semibold text-zinc-400">Sala Online · Compartí este código</div>
-                    <div className="flex items-center gap-3 mt-1">
-                      <span className="font-mono text-3xl sm:text-4xl font-bold tracking-widest text-amber-400">
-                        {onlineRoom.code}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={handleCopyCode}
-                        className="comic-btn min-h-[40px] px-3.5 py-1.5 rounded-xl bg-[#262932] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
-                      >
-                        {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
-                        <span>{copied ? 'Copiado' : 'Copiar'}</span>
-                      </button>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={onLeaveOnlineRoom}
-                    className="comic-btn min-h-[42px] px-4 py-2 rounded-xl bg-zinc-700 hover:bg-zinc-600 text-white font-display text-sm font-bold self-start sm:self-auto cursor-pointer"
-                  >
-                    Salir de la Sala
-                  </button>
-                </div>
-
-                {/* Live 1v1 Teams */}
-                <div className="grid grid-cols-1 md:grid-cols-11 gap-4 items-center">
-                  <div className="md:col-span-5 rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-4 flex flex-col items-center gap-3">
-                    <span className="text-xs font-bold text-amber-400">
-                      Local · {onlineRoom.hostName} {onlineRoom.mySide === 'HOME' ? '(Vos)' : ''}
-                    </span>
-                    <TeamCrest teamId={onlineRoom.homeTeam} size={58} />
-                    <div className="font-display text-lg font-bold text-white">
-                      {TEAMS[onlineRoom.homeTeam].name}
-                    </div>
-                    {onlineRoom.mySide === 'HOME' && (
-                      <div className="flex items-center gap-2">
-                        {TEAM_LIST.map((t) => (
-                          <button
-                            key={t.id}
-                            type="button"
-                            onClick={() => onUpdateOnlineConfig({ homeTeam: t.id })}
-                            className={`w-7 h-7 rounded-full border-2 cursor-pointer ${
-                              onlineRoom.homeTeam === t.id ? 'border-white scale-110' : 'border-[#0B0C0E] opacity-60'
-                            }`}
-                            style={{ backgroundColor: t.primaryColor }}
-                          />
-                        ))}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="md:col-span-1 flex justify-center">
-                    <div className="w-12 h-12 rounded-xl bg-amber-400 border-2 border-[#0B0C0E] flex items-center justify-center font-display text-lg font-bold text-[#0B0C0E]">
-                      VS
-                    </div>
-                  </div>
-
-                  <div className="md:col-span-5 rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-4 flex flex-col items-center justify-center gap-3 min-h-[175px]">
-                    {onlineRoom.guestName ? (
-                      <>
-                        <span className="text-xs font-bold text-emerald-400">
-                          Visitante · {onlineRoom.guestName} {onlineRoom.mySide === 'AWAY' ? '(Vos)' : ''}
-                        </span>
-                        <TeamCrest teamId={onlineRoom.awayTeam} size={58} />
-                        <div className="font-display text-lg font-bold text-white">
-                          {TEAMS[onlineRoom.awayTeam].name}
-                        </div>
-                        {onlineRoom.mySide === 'AWAY' && (
-                          <div className="flex items-center gap-2">
-                            {TEAM_LIST.map((t) => {
-                              const disabled = t.id === onlineRoom.homeTeam;
-                              return (
-                                <button
-                                  key={t.id}
-                                  type="button"
-                                  disabled={disabled}
-                                  onClick={() => onUpdateOnlineConfig({ awayTeam: t.id })}
-                                  className={`w-7 h-7 rounded-full border-2 ${
-                                    disabled
-                                      ? 'opacity-20 cursor-not-allowed'
-                                      : onlineRoom.awayTeam === t.id
-                                        ? 'border-white scale-110 cursor-pointer'
-                                        : 'border-[#0B0C0E] opacity-60 cursor-pointer'
-                                  }`}
-                                  style={{ backgroundColor: t.primaryColor }}
-                                />
-                              );
-                            })}
-                          </div>
-                        )}
-                      </>
-                    ) : (
-                      <div className="flex flex-col items-center gap-2 text-zinc-400 text-center">
-                        <Loader2 className="w-8 h-8 animate-spin text-amber-400" />
-                        <span className="font-display text-base font-bold text-white">
-                          Esperando rival...
-                        </span>
-                        <span className="text-xs">Pasale el código {onlineRoom.code} a tu amigo</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Cancha info & Start Button */}
-                <div className="flex flex-col sm:flex-row items-center justify-between gap-4 pt-2">
-                  <div className="flex items-center gap-3 text-sm text-zinc-300">
-                    <Users className="w-4 h-4 text-amber-400" />
-                    <span>
-                      Cancha: <strong className="text-white">{PITCHES[onlineRoom.pitchId]?.name}</strong>
-                    </span>
-                  </div>
-
-                  {onlineRoom.mySide === 'HOME' ? (
-                    <button
-                      type="button"
-                      disabled={!onlineRoom.guestName}
-                      onClick={onStartOnlineMatch}
-                      className="comic-btn w-full sm:w-auto min-h-[52px] px-8 py-3 rounded-2xl bg-emerald-500 hover:bg-emerald-400 disabled:opacity-45 text-[#0B0C0E] font-display text-lg font-bold flex items-center justify-center gap-2 cursor-pointer"
-                    >
-                      <Play className="w-5 h-5 fill-[#0B0C0E]" />
-                      <span>{onlineRoom.guestName ? '¡Empezar Partido!' : 'Esperando al Rival'}</span>
-                    </button>
-                  ) : (
-                    <div className="text-sm font-semibold text-emerald-400">
-                      Listo para jugar · Esperando que {onlineRoom.hostName} inicie el partido...
-                    </div>
-                  )}
-                </div>
-              </section>
+              <TeamLobby
+                room={onlineRoom}
+                onTakeSlot={onTakeSlot}
+                onUpdateConfig={onUpdateOnlineConfig}
+                onStart={onStartOnlineMatch}
+                onLeave={onLeaveOnlineRoom}
+              />
             )}
           </div>
         )}

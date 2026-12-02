@@ -1,7 +1,8 @@
-import { Home, Play, RotateCcw, Trophy } from 'lucide-react';
+import { ArrowLeftRight, Gamepad2, Home, Play, RotateCcw, Trophy } from 'lucide-react';
 import { TEAMS } from '../game/teams';
-import { MatchStats, TeamId } from '../game/types';
+import { MatchStats, OnlineRoomState, TeamId, TeamSide } from '../game/types';
 import { TeamCrest } from './TeamCrest';
+import { TeamPitchMap } from './TeamLobby';
 
 interface GoalBannerProps {
   scorerName: string | null;
@@ -19,7 +20,7 @@ export function GoalBanner({ scorerName, scorerTeam, homeTeam, awayTeam }: GoalB
         style={{ backgroundColor: team.primaryColor, color: '#0B0C0E' }}
       >
         <div className="font-display text-3xl sm:text-5xl font-bold tracking-tight">
-          ¡GOLAZO!
+          ¡GOOOL!
         </div>
         <div className="font-display text-sm sm:text-base font-bold mt-0.5">
           {scorerName ? `${scorerName} · ${team.name}` : team.name}
@@ -30,16 +31,42 @@ export function GoalBanner({ scorerName, scorerTeam, homeTeam, awayTeam }: GoalB
 }
 
 interface PauseModalProps {
+  isOnline: boolean;
   onResume: () => void;
+  onControls: () => void;
   onRestart: () => void;
   onBackToMenu: () => void;
+  /** Solo online: cambiar de equipo (deshabilitado con motivo cuando no se puede). */
+  switchTeam?: { enabled: boolean; reason: string | null; onSwitch: () => void } | null;
+  /** Sala online sin IA: muestra los mapas para cambiar de posición en pleno partido. */
+  room?: OnlineRoomState | null;
+  onTakeSlot?: (side: TeamSide, index: number) => void;
 }
 
-export function PauseModal({ onResume, onRestart, onBackToMenu }: PauseModalProps) {
+/**
+ * Menú durante el partido. Contra la IA el partido queda en pausa.
+ * En online el partido sigue para todos: solo tu jugador se queda quieto.
+ */
+export function PauseModal({ isOnline, onResume, onControls, onRestart, onBackToMenu, switchTeam, room, onTakeSlot }: PauseModalProps) {
   return (
-    <div className="fixed inset-0 z-30 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4">
-      <div className="comic-card rounded-3xl bg-[#1C1E24] max-w-sm w-full p-6 text-center space-y-5">
-        <h2 className="font-display text-3xl font-bold text-white">Partido en Pausa</h2>
+    <div
+      className={`fixed inset-0 z-30 flex items-center justify-center p-4 ${
+        isOnline ? 'bg-black/40' : 'bg-black/75 backdrop-blur-xs'
+      }`}
+    >
+      <div
+        className={`comic-card rounded-3xl bg-[#1C1E24] w-full p-6 text-center space-y-5 max-h-[92dvh] overflow-y-auto ${
+          room && room.mode !== '1v1' ? 'max-w-3xl' : 'max-w-sm'
+        }`}
+      >
+        <div className="space-y-1">
+          <h2 className="font-display text-3xl font-bold text-white">{isOnline ? 'Menú' : 'Partido en Pausa'}</h2>
+          {isOnline && (
+            <p className="text-xs text-amber-300">
+              El partido sigue corriendo. Tu jugador está quieto mientras el menú esté abierto.
+            </p>
+          )}
+        </div>
         <div className="space-y-3">
           <button
             type="button"
@@ -47,16 +74,49 @@ export function PauseModal({ onResume, onRestart, onBackToMenu }: PauseModalProp
             className="comic-btn w-full min-h-[48px] py-3 px-5 rounded-2xl bg-emerald-500 hover:bg-emerald-400 text-[#0B0C0E] font-display text-lg font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
             <Play className="w-5 h-5 fill-[#0B0C0E]" />
-            <span>Continuar</span>
+            <span>{isOnline ? 'Volver al partido' : 'Continuar'}</span>
           </button>
           <button
             type="button"
-            onClick={onRestart}
-            className="comic-btn w-full min-h-[48px] py-3 px-5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#0B0C0E] font-display text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
+            onClick={onControls}
+            className="comic-btn w-full min-h-[48px] py-3 px-5 rounded-2xl bg-[#2A2D37] hover:bg-[#353945] text-white font-display text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
-            <RotateCcw className="w-4 h-4" />
-            <span>Reiniciar Partido</span>
+            <Gamepad2 className="w-4 h-4" />
+            <span>Controles</span>
           </button>
+          {room && room.mode !== '1v1' && onTakeSlot && (
+            <div className="space-y-2 text-left">
+              <p className="text-xs font-semibold text-zinc-300 text-center">Tocá un lugar libre para cambiar de posición</p>
+              <div className="grid gap-2 md:grid-cols-2">
+                <TeamPitchMap room={room} side="HOME" onTakeSlot={onTakeSlot} />
+                <TeamPitchMap room={room} side="AWAY" onTakeSlot={onTakeSlot} />
+              </div>
+            </div>
+          )}
+          {switchTeam && (
+            <div className="space-y-1">
+              <button
+                type="button"
+                disabled={!switchTeam.enabled}
+                onClick={switchTeam.onSwitch}
+                className="comic-btn w-full min-h-[48px] py-3 px-5 rounded-2xl bg-sky-400 hover:bg-sky-300 text-[#0B0C0E] font-display text-base font-bold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
+              >
+                <ArrowLeftRight className="w-4 h-4" />
+                <span>Cambiar de equipo</span>
+              </button>
+              {switchTeam.reason && <p className="text-xs text-zinc-400">{switchTeam.reason}</p>}
+            </div>
+          )}
+          {!isOnline && (
+            <button
+              type="button"
+              onClick={onRestart}
+              className="comic-btn w-full min-h-[48px] py-3 px-5 rounded-2xl bg-amber-400 hover:bg-amber-300 text-[#0B0C0E] font-display text-base font-bold flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Reiniciar Partido</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={onBackToMenu}

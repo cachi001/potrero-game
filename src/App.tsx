@@ -1,46 +1,58 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ControlsFooter, MatchHud } from './components/MatchHud';
+import { ControlsScreen } from './components/ControlsScreen';
+import { LoadingScreen } from './components/LoadingScreen';
+import { MatchHud } from './components/MatchHud';
 import { GameOverModal, GoalBanner, PauseModal } from './components/MatchModals';
 import { MobileControls } from './components/MobileControls';
 import { TitleScreen } from './components/TitleScreen';
 import { soundEngine } from './game/audio';
 import {
+  clearInputEdges,
+  createEmptyInput,
+  mergeInputEdges,
   createInitialSimulation,
   PITCH_H,
   PITCH_W,
   stepSimulation,
+  controlledPlayer,
+  LOCAL_CONTROLLER,
+  humansPerTeam,
 } from './game/engine';
+import { loadProfile, saveProfile, type ControlProfile, type KeyValueStore } from './game/bindings';
+import type { ActionId } from './game/actions';
+import { InputManager } from './game/inputManager';
 import { onlineClient, OnlineServerMessage } from './game/onlineClient';
+import { SnapshotSmoother } from './game/netSmoothing';
 import { PitchId } from './game/pitches';
 import { renderSimulation } from './game/renderer';
 import {
   Difficulty,
   GameSoundEvent,
   GameState,
-  InputState,
   MatchStats,
   OnlineRoomState,
   OnlineRoomSummary,
   SimulationState,
   TeamId,
+  TeamSide,
+  GameMode,
 } from './game/types';
 
-function createEmptyInput(): InputState {
-  return {
-    up: false,
-    down: false,
-    left: false,
-    right: false,
-    sprint: false,
-    passPressed: false,
-    shootHeld: false,
-    shootReleased: false,
-    bicicletaPressed: false,
-    ruletaPressed: false,
-    sombreritoPressed: false,
-    joyX: 0,
-    joyY: 0,
-  };
+/** Acción sin pelota que corresponde a cada botón táctil. */
+const TOUCH_DEFENSE: Record<'pass' | 'shoot' | 'dribble' | 'lob', ActionId> = {
+  pass: 'switchPlayer',
+  shoot: 'tackle',
+  dribble: 'press',
+  lob: 'slide',
+};
+
+/** `localStorage` puede no existir o lanzar error (modo privado, bloqueado): se devuelve null. */
+function safeStorage(): KeyValueStore | null {
+  try {
+    return typeof window !== 'undefined' ? window.localStorage : null;
+  } catch {
+    return null;
+  }
 }
 
 function playSoundEvents(events: GameSoundEvent[]) {
@@ -65,6 +77,34 @@ export default function App() {
   const [pitchId, setPitchId] = useState<PitchId>('potrero');
   const [difficulty, setDifficulty] = useState<Difficulty>('NORMAL');
   const [duration, setDuration] = useState<number>(120);
+  const [aiMode, setAiMode] = useState<GameMode>('5v5');
+
+  // Pantalla de carga al abrir el juego: espera las fuentes y la imagen del inicio (mínimo 1,2 s).
+  const [bootProgress, setBootProgress] = useState(0);
+  const [booting, setBooting] = useState(true);
+  useEffect(() => {
+    let cancelled = false;
+    let done = 0;
+    const total = 3;
+    const tick = () => {
+      done += 1;
+      if (!cancelled) setBootProgress(done / total);
+    };
+    const fonts = (document.fonts?.ready ?? Promise.resolve()).then(tick, tick);
+    const image = new Promise<void>((resolve) => {
+      const img = new Image();
+      img.onload = img.onerror = () => resolve();
+      img.src = '/src/assets/images/cartoon_futsal_hero_1794956468537.jpg';
+    }).then(tick);
+    const minTime = new Promise<void>((resolve) => setTimeout(resolve, 1200)).then(tick);
+    Promise.all([fonts, image, minTime]).then(() => {
+      if (!cancelled) setTimeout(() => setBooting(false), 250);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+  const [onlineMode, setOnlineMode] = useState<GameMode>('1v1');
   const [muted, setMuted] = useState<boolean>(false);
 
   // Mobile / touch controls auto-detection
@@ -99,13 +139,21 @@ export default function App() {
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const simRef = useRef<SimulationState | null>(null);
-  const inputRef = useRef<InputState>(createEmptyInput());
   const stateRef = useRef<GameState>(gameState);
   stateRef.current = gameState;
   const isOnlineRef = useRef<boolean>(isOnlineMatch);
   isOnlineRef.current = isOnlineMatch;
-  const controlledSide: 'HOME' | 'AWAY' =
-    isOnlineMatch && onlineRoom ? onlineRoom.mySide : 'HOME';
+  // Quién soy en el partido: la persona local contra la IA, o mi id en la sala online.
+  const smootherRef = useRef(new SnapshotSmoother());
+  const [warmup, setWarmup] = useState(false);
+  const myControllerId = isOnlineMatch && onlineRoom ? onlineRoom.youId : LOCAL_CONTROLLER;
+  const controlledSide: TeamSide =
+    isOnlineMatch && onlineRoom && onlineRoom.slots.AWAY.some((s) => s?.id === onlineRoom.youId) ? 'AWAY' : 'HOME';
+  const onlineNames: Record<string, string> = Object.fromEntries(
+    (onlineRoom?.members ?? []).map((m) => [m.id, m.name])
+  );
+  const onlineNamesRef = useRef(onlineNames);
+  onlineNamesRef.current = onlineNames;
 
   // Connect WebSocket when switching to Online tab
   useEffect(() => {
@@ -115,19 +163,9 @@ export default function App() {
     const unsubMsg = onlineClient.onMessage((msg: OnlineServerMessage) => {
       if (msg.type === 'room:list') {
         setOpenRooms(msg.rooms);
-      } else if (msg.type === 'room:joined' || msg.type === 'room:updated') {
+      } else if (msg.type === 'room:state') {
         setOnlineError(null);
         setOnlineRoom(msg.room);
-      } else if (msg.type === 'room:opponent_left') {
-        setOnlineRoom(msg.room);
-        setIsOnlineMatch(false);
-        setGameState('TITLE_MENU');
-        setOnlineError('El rival abandonó la sala.');
-      } else if (msg.type === 'room:closed') {
-        setOnlineRoom(null);
-        setIsOnlineMatch(false);
-        setGameState('TITLE_MENU');
-        setOnlineError(msg.reason);
       } else if (msg.type === 'room:error') {
         setOnlineError(msg.message);
       } else if (msg.type === 'game:start') {
@@ -137,7 +175,9 @@ export default function App() {
         setAwayTeam(msg.room.awayTeam);
         setPitchId(msg.room.pitchId);
         simRef.current = msg.sim;
-        inputRef.current = createEmptyInput();
+        smootherRef.current.reset();
+        setWarmup(!!msg.sim.warmup);
+        setOnlineMenuOpen(false);
         setHudStats({ ...msg.sim.stats });
         setTimeRemaining(msg.sim.timeRemaining);
         setIsOnlineMatch(true);
@@ -146,7 +186,8 @@ export default function App() {
       } else if (msg.type === 'game:state') {
         const sim = simRef.current;
         if (sim) {
-          Object.assign(sim, msg.state);
+          smootherRef.current.apply(sim, msg.state);
+          setWarmup(!!sim.warmup);
           setHudStats({ ...sim.stats });
           setTimeRemaining(sim.timeRemaining);
         }
@@ -169,15 +210,31 @@ export default function App() {
     };
   }, [playMode]);
 
-  const flushOnlineInputIfNeeded = useCallback(() => {
-    if (!isOnlineRef.current) return;
-    onlineClient.sendInput(inputRef.current);
-    inputRef.current.passPressed = false;
-    inputRef.current.shootReleased = false;
-    inputRef.current.bicicletaPressed = false;
-    inputRef.current.ruletaPressed = false;
-    inputRef.current.sombreritoPressed = false;
-  }, []);
+  // ---------- Controles ----------
+  // Perfil de controles (configuración elegida + cambios propios), guardado en el navegador.
+  const [controlProfile, setControlProfile] = useState<ControlProfile>(() => loadProfile(safeStorage()));
+  const managerRef = useRef<InputManager | null>(null);
+  if (!managerRef.current) managerRef.current = new InputManager(controlProfile);
+  const manager = managerRef.current;
+
+  const handleProfileChange = useCallback(
+    (next: ControlProfile) => {
+      setControlProfile(next);
+      manager.setProfile(next);
+      saveProfile(safeStorage(), next);
+    },
+    [manager]
+  );
+
+  // Pantalla de controles abierta (desde el menú principal o desde la pausa).
+  const [controlsOpen, setControlsOpen] = useState(false);
+  // En online el menú no pausa: es solo un estado de la interfaz.
+  const [onlineMenuOpen, setOnlineMenuOpen] = useState(false);
+  const menuVisible = isOnlineMatch ? onlineMenuOpen : gameState === 'PAUSED';
+
+  // Si el jugador que controlo tiene la pelota (cambia las etiquetas táctiles).
+  const [hasBall, setHasBall] = useState(false);
+  const hasBallRef = useRef(false);
 
   const handleSelectHome = (id: TeamId) => {
     soundEngine.playUiClick();
@@ -202,17 +259,18 @@ export default function App() {
 
   const startOfflineMatch = useCallback(() => {
     setIsOnlineMatch(false);
-    const sim = createInitialSimulation(homeTeam, awayTeam, duration, pitchId);
+    // Contra la IA la persona arranca como delantero del local.
+    const sim = createInitialSimulation(homeTeam, awayTeam, duration, pitchId, aiMode, {
+      [LOCAL_CONTROLLER]: 'HOME_5',
+    });
     simRef.current = sim;
-    inputRef.current = createEmptyInput();
     setHudStats({ ...sim.stats });
     setTimeRemaining(sim.timeRemaining);
     setGameState('PLAYING');
     soundEngine.playWhistle(false);
-  }, [homeTeam, awayTeam, duration, pitchId]);
+  }, [homeTeam, awayTeam, duration, pitchId, aiMode]);
 
   const handleTogglePause = useCallback(() => {
-    if (isOnlineRef.current) return;
     soundEngine.playUiClick();
     setGameState((prev) => {
       if (prev === 'PLAYING' || prev === 'GOAL_CELEBRATION') return 'PAUSED';
@@ -224,6 +282,22 @@ export default function App() {
     });
   }, []);
 
+  /** Escape, Start o el botón "Menú": abre o cierra el menú. En online no pausa nada. */
+  const handleToggleMenu = useCallback(() => {
+    if (controlsOpen) {
+      setControlsOpen(false);
+      return;
+    }
+    const state = stateRef.current;
+    if (state !== 'PLAYING' && state !== 'GOAL_CELEBRATION' && state !== 'PAUSED') return;
+    if (isOnlineRef.current) {
+      soundEngine.playUiClick();
+      setOnlineMenuOpen((v) => !v);
+    } else {
+      handleTogglePause();
+    }
+  }, [controlsOpen, handleTogglePause]);
+
   const handleBackToMenu = useCallback(() => {
     soundEngine.playUiClick();
     if (isOnlineRef.current) {
@@ -231,104 +305,39 @@ export default function App() {
       setOnlineRoom(null);
       setIsOnlineMatch(false);
     }
+    setOnlineMenuOpen(false);
+    setControlsOpen(false);
     simRef.current = null;
     setGameState('TITLE_MENU');
   }, []);
 
-  // Keyboard listeners
+  // El gestor escucha teclado y mouse durante toda la vida de la app.
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const code = e.code;
-      const playing =
-        stateRef.current === 'PLAYING' || stateRef.current === 'GOAL_CELEBRATION';
+    manager.attach(window);
+    return () => manager.detach(window);
+  }, [manager]);
 
-      if ((code === 'Escape' || code === 'KeyP') && !isOnlineRef.current) {
-        if (
-          stateRef.current === 'PLAYING' ||
-          stateRef.current === 'PAUSED' ||
-          stateRef.current === 'GOAL_CELEBRATION'
-        ) {
-          e.preventDefault();
-          handleTogglePause();
-          return;
-        }
-      }
+  useEffect(() => {
+    manager.setMenuHandler(handleToggleMenu);
+  }, [manager, handleToggleMenu]);
 
-      if (!playing) return;
-
-      if (
-        ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)
-      ) {
-        e.preventDefault();
-      }
-
-      const inp = inputRef.current;
-      if (code === 'KeyW' || code === 'ArrowUp') inp.up = true;
-      if (code === 'KeyS' || code === 'ArrowDown') inp.down = true;
-      if (code === 'KeyA' || code === 'ArrowLeft') inp.left = true;
-      if (code === 'KeyD' || code === 'ArrowRight') inp.right = true;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') inp.sprint = true;
-
-      if (!e.repeat) {
-        if (code === 'Space' || code === 'KeyJ' || code === 'KeyZ') {
-          inp.passPressed = true;
-        }
-        if (code === 'KeyK' || code === 'KeyX') {
-          inp.shootHeld = true;
-        }
-        if (code === 'KeyL' || code === 'KeyC') {
-          inp.bicicletaPressed = true;
-        }
-        if (code === 'KeyU' || code === 'KeyV') {
-          inp.ruletaPressed = true;
-        }
-        if (code === 'KeyQ' || code === 'KeyF') {
-          inp.sombreritoPressed = true;
-        }
-        flushOnlineInputIfNeeded();
-      }
-    };
-
-    const onKeyUp = (e: KeyboardEvent) => {
-      const code = e.code;
-      const inp = inputRef.current;
-      if (code === 'KeyW' || code === 'ArrowUp') inp.up = false;
-      if (code === 'KeyS' || code === 'ArrowDown') inp.down = false;
-      if (code === 'KeyA' || code === 'ArrowLeft') inp.left = false;
-      if (code === 'KeyD' || code === 'ArrowRight') inp.right = false;
-      if (code === 'ShiftLeft' || code === 'ShiftRight') inp.sprint = false;
-
-      if (code === 'KeyK' || code === 'KeyX') {
-        if (inp.shootHeld) {
-          inp.shootHeld = false;
-          inp.shootReleased = true;
-          flushOnlineInputIfNeeded();
-        }
-      }
-    };
-
-    const onBlur = () => {
-      inputRef.current = createEmptyInput();
-    };
-
-    window.addEventListener('keydown', onKeyDown);
-    window.addEventListener('keyup', onKeyUp);
-    window.addEventListener('blur', onBlur);
-    return () => {
-      window.removeEventListener('keydown', onKeyDown);
-      window.removeEventListener('keyup', onKeyUp);
-      window.removeEventListener('blur', onBlur);
-    };
-  }, [handleTogglePause, flushOnlineInputIfNeeded]);
+  // Solo se juega con el partido en curso y sin menús abiertos.
+  const inputEnabled =
+    (gameState === 'PLAYING' || gameState === 'GOAL_CELEBRATION') && !menuVisible && !controlsOpen;
+  useEffect(() => {
+    manager.setEnabled(inputEnabled);
+  }, [manager, inputEnabled]);
 
   // Main 60fps loop (runs physics locally if offline, sends inputs at 30Hz if online, renders canvas at 60fps)
   useEffect(() => {
     if (gameState === 'TITLE_MENU') return;
+    manager.setCanvas(canvasRef.current);
 
     let rafId = 0;
     let lastTime = performance.now();
     let hudSyncAccum = 0;
     let onlineInputAccum = 0;
+    const onlineInput = createEmptyInput();
 
     const frame = (now: number) => {
       const dt = (now - lastTime) / 1000;
@@ -336,33 +345,35 @@ export default function App() {
 
       const sim = simRef.current;
       const canvas = canvasRef.current;
+      const input = manager.poll();
 
       if (sim && canvas) {
+        const mine = controlledPlayer(sim, myControllerId);
+        const nowHasBall = mine !== undefined && sim.ball.ownerId === mine.id;
+        if (nowHasBall !== hasBallRef.current) {
+          hasBallRef.current = nowHasBall;
+          setHasBall(nowHasBall);
+        }
+
         if (isOnlineRef.current) {
-          if (stateRef.current === 'PLAYING' || stateRef.current === 'GOAL_CELEBRATION') {
-            onlineInputAccum += dt;
-            if (onlineInputAccum >= 0.033) {
-              onlineInputAccum = 0;
-              flushOnlineInputIfNeeded();
-            }
+          // Se acumulan los flancos y se mandan a 30 Hz; con el menú abierto la entrada es neutra.
+          mergeInputEdges(onlineInput, input);
+          smootherRef.current.step(sim, dt);
+          onlineInputAccum += dt;
+          // Un botón nuevo sale al instante; el resto, a unos 60 Hz.
+          const hasEdge =
+            Object.keys(onlineInput.pressed).length > 0 || Object.keys(onlineInput.released).length > 0;
+          if (hasEdge || onlineInputAccum >= 0.016) {
+            onlineInputAccum = 0;
+            onlineClient.sendInput(onlineInput);
+            clearInputEdges(onlineInput);
           }
         } else if (
           stateRef.current === 'PLAYING' ||
           stateRef.current === 'GOAL_CELEBRATION'
         ) {
-          const { status, events } = stepSimulation(
-            sim,
-            inputRef.current,
-            difficulty,
-            dt
-          );
+          const { status, events } = stepSimulation(sim, { [LOCAL_CONTROLLER]: input }, difficulty, dt);
           if (events.length > 0) playSoundEvents(events);
-
-          inputRef.current.passPressed = false;
-          inputRef.current.shootReleased = false;
-          inputRef.current.bicicletaPressed = false;
-          inputRef.current.ruletaPressed = false;
-          inputRef.current.sombreritoPressed = false;
 
           if (status === 'GOAL_SCORED' && stateRef.current !== 'GOAL_CELEBRATION') {
             setGameState('GOAL_CELEBRATION');
@@ -383,9 +394,13 @@ export default function App() {
           }
         }
 
+        // El canvas ocupa todo el espacio disponible; la cancha se ajusta adentro.
         const dpr = Math.min(window.devicePixelRatio || 1, 2);
-        const targetW = Math.round(PITCH_W * dpr);
-        const targetH = Math.round(PITCH_H * dpr);
+        const rect = canvas.getBoundingClientRect();
+        const viewW = Math.max(1, rect.width);
+        const viewH = Math.max(1, rect.height);
+        const targetW = Math.round(viewW * dpr);
+        const targetH = Math.round(viewH * dpr);
         if (canvas.width !== targetW || canvas.height !== targetH) {
           canvas.width = targetW;
           canvas.height = targetH;
@@ -400,8 +415,9 @@ export default function App() {
             homeTeam,
             awayTeam,
             now,
-            controlledSide,
-            isOnlineRef.current
+            myControllerId,
+            onlineNamesRef.current,
+            { width: viewW, height: viewH }
           );
           ctx.restore();
         }
@@ -412,31 +428,44 @@ export default function App() {
 
     rafId = requestAnimationFrame(frame);
     return () => cancelAnimationFrame(rafId);
-  }, [gameState, difficulty, homeTeam, awayTeam, controlledSide, flushOnlineInputIfNeeded]);
+  }, [gameState, difficulty, homeTeam, awayTeam, myControllerId, manager]);
 
-  const triggerSkill = (skill: 'BICICLETA' | 'RULETA' | 'SOMBRERITO') => {
-    if (skill === 'BICICLETA') inputRef.current.bicicletaPressed = true;
-    if (skill === 'RULETA') inputRef.current.ruletaPressed = true;
-    if (skill === 'SOMBRERITO') inputRef.current.sombreritoPressed = true;
-    flushOnlineInputIfNeeded();
-  };
-
-  const triggerPass = () => {
-    inputRef.current.passPressed = true;
-    flushOnlineInputIfNeeded();
-  };
-
-  const triggerShootInstant = () => {
+  /** Opción "Cambiar de equipo" del menú online (según el modo y si el otro equipo tiene lugar). */
+  const switchTeamOption = () => {
+    if (!isOnlineMatch || !onlineRoom) return null;
+    if (onlineRoom.mode === '1v1') return { enabled: false, reason: 'En 1 vs 1 no se cambia de equipo.', onSwitch: () => {} };
+    // En 3 vs 3 y 5 vs 5 el mapa de posiciones ya permite pasarse al otro equipo.
+    if (simRef.current?.humansOnly) return null;
     const sim = simRef.current;
-    if (sim && !isOnlineRef.current) {
-      sim.shotChargeHome = Math.max(sim.shotChargeHome, 0.75);
-    }
-    inputRef.current.shootReleased = true;
-    flushOnlineInputIfNeeded();
+    const other: TeamSide = controlledSide === 'HOME' ? 'AWAY' : 'HOME';
+    const hasFree = sim ? sim.players.some((p) => p.teamSide === other && sim.controllers[p.id] === undefined) : false;
+    return {
+      enabled: hasFree,
+      reason: hasFree ? null : 'El otro equipo no tiene lugares libres.',
+      onSwitch: () => {
+        soundEngine.playUiClick();
+        onlineClient.switchTeam();
+        setOnlineMenuOpen(false);
+      },
+    };
   };
+
+  const controlsScreen = controlsOpen ? (
+    <ControlsScreen
+      manager={manager}
+      profile={controlProfile}
+      onChange={handleProfileChange}
+      onClose={() => setControlsOpen(false)}
+    />
+  ) : null;
+
+  if (booting) {
+    return <LoadingScreen progress={bootProgress} />;
+  }
 
   if (gameState === 'TITLE_MENU') {
     return (
+      <>
       <TitleScreen
         playMode={playMode}
         homeTeam={homeTeam}
@@ -476,12 +505,12 @@ export default function App() {
         onCreateOnlineRoom={() => {
           soundEngine.playUiClick();
           setOnlineError(null);
-          onlineClient.createRoom(nickname, homeTeam, pitchId, duration);
+          onlineClient.createRoom(nickname, { mode: onlineMode, homeTeam, awayTeam, pitchId, duration });
         }}
         onJoinOnlineRoom={(code) => {
           soundEngine.playUiClick();
           setOnlineError(null);
-          onlineClient.joinRoom(code, nickname, awayTeam);
+          onlineClient.joinRoom(code, nickname);
         }}
         onUpdateOnlineConfig={(payload) => {
           soundEngine.playUiClick();
@@ -496,7 +525,27 @@ export default function App() {
           onlineClient.leaveRoom();
           setOnlineRoom(null);
         }}
+        onTakeSlot={(side, index) => {
+          soundEngine.playUiClick();
+          onlineClient.takeSlot(side, index);
+        }}
+        aiMode={aiMode}
+        onSelectAiMode={(m) => {
+          soundEngine.playUiClick();
+          setAiMode(m);
+        }}
+        onlineMode={onlineMode}
+        onSelectOnlineMode={(m) => {
+          soundEngine.playUiClick();
+          setOnlineMode(m);
+        }}
+        onOpenControls={() => {
+          soundEngine.playUiClick();
+          setControlsOpen(true);
+        }}
       />
+      {controlsScreen}
+      </>
     );
   }
 
@@ -508,7 +557,7 @@ export default function App() {
         homeGoals={hudStats.homeGoals}
         awayGoals={hudStats.awayGoals}
         timeRemaining={timeRemaining}
-        gameState={gameState}
+        menuOpen={menuVisible}
         muted={muted}
         isOnline={isOnlineMatch}
         controlledSide={controlledSide}
@@ -517,47 +566,46 @@ export default function App() {
           soundEngine.playUiClick();
           setTouchControlsEnabled((v) => !v);
         }}
-        onTogglePause={handleTogglePause}
+        onToggleMenu={handleToggleMenu}
         onToggleMute={handleToggleMute}
-        onExitMatch={handleBackToMenu}
       />
 
       {/* Centered Responsive Pitch Canvas */}
-      <main className="flex-1 min-h-0 flex items-center justify-center p-1.5 sm:p-3 lg:p-4 bg-[#121316]">
+      <main className="flex-1 min-h-0 flex items-stretch justify-center bg-[#121316]">
         <div className="relative w-full h-full flex items-center justify-center">
           <canvas
             ref={canvasRef}
-            className="max-w-full max-h-full aspect-[5/3] rounded-2xl border-3 sm:border-4 border-[#0B0C0E] shadow-[0_8px_0_#07080A] bg-[#1C1E24]"
+            className="block w-full h-full"
           />
+          {isOnlineMatch && warmup && onlineRoom && (
+            <div className="absolute top-3 left-1/2 -translate-x-1/2 z-10 flex items-center gap-3 rounded-xl border border-amber-400/40 bg-black/70 px-4 py-2 text-sm text-amber-200 backdrop-blur">
+              <span>
+                Esperando jugadores ({onlineRoom.members.length}/{humansPerTeam(onlineRoom.mode) * 2}) · el reloj arranca cuando estén todos. ¡Practicá con la pelota!
+              </span>
+              {onlineRoom.hostId === onlineRoom.youId && (
+                <button
+                  type="button"
+                  onClick={() => onlineClient.kickoffNow()}
+                  className="rounded-lg bg-amber-400 px-3 py-1 font-semibold text-black hover:bg-amber-300"
+                >
+                  Empezar ya
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </main>
-
-      {!touchControlsEnabled && (
-        <ControlsFooter
-          onSkillTrigger={triggerSkill}
-          onPassTrigger={triggerPass}
-          onShootTrigger={triggerShootInstant}
-        />
-      )}
 
       {touchControlsEnabled &&
         (gameState === 'PLAYING' || gameState === 'GOAL_CELEBRATION') && (
           <MobileControls
-            onJoystickMove={(jx, jy) => {
-              inputRef.current.joyX = jx;
-              inputRef.current.joyY = jy;
+            hasBall={hasBall}
+            onJoystick={(x, y, sprint) => manager.setTouchMove(x, y, sprint)}
+            onAction={(action, down) => {
+              // Cada botón táctil sirve con y sin pelota: dispara las dos acciones del par.
+              manager.setTouchAction(action, down);
+              manager.setTouchAction(TOUCH_DEFENSE[action], down);
             }}
-            onPass={triggerPass}
-            onShootStart={() => {
-              inputRef.current.shootHeld = true;
-              flushOnlineInputIfNeeded();
-            }}
-            onShootEnd={() => {
-              inputRef.current.shootHeld = false;
-              inputRef.current.shootReleased = true;
-              flushOnlineInputIfNeeded();
-            }}
-            onSkill={triggerSkill}
           />
         )}
 
@@ -570,13 +618,27 @@ export default function App() {
         />
       )}
 
-      {gameState === 'PAUSED' && !isOnlineMatch && (
+      {menuVisible && !controlsOpen && (
         <PauseModal
-          onResume={handleTogglePause}
+          isOnline={isOnlineMatch}
+          onResume={handleToggleMenu}
+          onControls={() => {
+            soundEngine.playUiClick();
+            setControlsOpen(true);
+          }}
           onRestart={startOfflineMatch}
           onBackToMenu={handleBackToMenu}
+          switchTeam={switchTeamOption()}
+          room={isOnlineMatch ? onlineRoom : null}
+          onTakeSlot={(side, index) => {
+            soundEngine.playUiClick();
+            onlineClient.takeSlot(side, index);
+            setOnlineMenuOpen(false);
+          }}
         />
       )}
+
+      {controlsScreen}
 
       {gameState === 'GAME_OVER' && (
         <GameOverModal

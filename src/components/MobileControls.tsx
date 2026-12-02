@@ -1,20 +1,53 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { ACTION_BUTTONS, actionLabel, type ActionId } from './actionButtons';
 
 interface MobileControlsProps {
-  onJoystickMove: (x: number, y: number) => void;
-  onPass: () => void;
-  onShootStart: () => void;
-  onShootEnd: () => void;
-  onSkill: (skill: 'BICICLETA' | 'RULETA' | 'SOMBRERITO') => void;
+  hasBall: boolean;
+  /** Movimiento del joystick táctil; al borde también corre. */
+  onJoystick: (x: number, y: number, sprint: boolean) => void;
+  onAction: (action: ActionId, down: boolean) => void;
 }
 
-export function MobileControls({
-  onJoystickMove,
-  onPass,
-  onShootStart,
-  onShootEnd,
-  onSkill,
-}: MobileControlsProps) {
+// Lugar de cada botón en el rombo (grilla 3x3), como en un joystick.
+const DIAMOND_AREA: Record<ActionId, string> = {
+  lob: '1 / 2',
+  dribble: '2 / 1',
+  shoot: '2 / 3',
+  pass: '3 / 2',
+};
+
+export function MobileControls({ hasBall, onJoystick, onAction }: MobileControlsProps) {
+  const renderAction = (id: ActionId) => {
+    const cfg = ACTION_BUTTONS[id];
+    const isMain = id === 'shoot';
+    const release = (e: ReactPointerEvent<HTMLButtonElement>) => {
+      e.preventDefault();
+      onAction(id, false);
+    };
+    return (
+      <button
+        key={id}
+        type="button"
+        aria-label={`${actionLabel(id, hasBall)} (${cfg.symbol})`}
+        onPointerDown={(e) => {
+          e.preventDefault();
+          e.currentTarget.setPointerCapture(e.pointerId);
+          onAction(id, true);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        style={{ gridArea: DIAMOND_AREA[id], background: cfg.color, color: cfg.textColor }}
+        className={`comic-btn place-self-center rounded-full flex flex-col items-center justify-center font-display font-bold leading-none active:scale-95 ${
+          isMain ? 'w-[66px] h-[66px] sm:w-[76px] sm:h-[76px] text-[11px] sm:text-xs' : 'w-14 h-14 sm:w-16 sm:h-16 text-[10px] sm:text-[11px]'
+        }`}
+      >
+        <span>{actionLabel(id, hasBall)}</span>
+        <span aria-hidden="true" className="mt-0.5 text-[9px] opacity-70">
+          {cfg.symbol}
+        </span>
+      </button>
+    );
+  };
   const padRef = useRef<HTMLDivElement | null>(null);
   const activePointerId = useRef<number | null>(null);
   const [knob, setKnob] = useState<{ x: number; y: number; sprinting: boolean }>({
@@ -42,13 +75,13 @@ export function MobileControls({
     const normY = ky / maxRadius;
     const sprinting = Math.hypot(normX, normY) > 0.85;
     setKnob({ x: kx, y: ky, sprinting });
-    onJoystickMove(normX, normY);
+    onJoystick(normX, normY, sprinting);
   };
 
   const resetStick = () => {
     activePointerId.current = null;
     setKnob({ x: 0, y: 0, sprinting: false });
-    onJoystickMove(0, 0);
+    onJoystick(0, 0, false);
   };
 
   return (
@@ -85,71 +118,9 @@ export function MobileControls({
         />
       </div>
 
-      {/* Right Thumb: Regates + Pass + Shoot */}
-      <div className="pointer-events-auto flex flex-col items-end gap-2.5 touch-none">
-        {/* 3 Regates row */}
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSkill('BICICLETA');
-            }}
-            className="comic-btn min-w-[50px] min-h-[46px] px-2.5 rounded-2xl bg-amber-400/95 text-[#0B0C0E] font-display text-xs font-bold active:scale-95"
-          >
-            Bici
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSkill('RULETA');
-            }}
-            className="comic-btn min-w-[52px] min-h-[46px] px-2.5 rounded-2xl bg-emerald-400/95 text-[#0B0C0E] font-display text-xs font-bold active:scale-95"
-          >
-            Ruleta
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onSkill('SOMBRERITO');
-            }}
-            className="comic-btn min-w-[58px] min-h-[46px] px-2.5 rounded-2xl bg-orange-400/95 text-[#0B0C0E] font-display text-xs font-bold active:scale-95"
-          >
-            Globo
-          </button>
-        </div>
-
-        {/* Main Pass & Shoot buttons */}
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              onPass();
-            }}
-            className="comic-btn w-14 h-14 sm:w-16 sm:h-16 rounded-full bg-zinc-100 text-[#0B0C0E] font-display text-xs sm:text-sm font-bold flex items-center justify-center active:scale-95"
-          >
-            Pase
-          </button>
-          <button
-            type="button"
-            onPointerDown={(e) => {
-              e.preventDefault();
-              e.currentTarget.setPointerCapture(e.pointerId);
-              onShootStart();
-            }}
-            onPointerUp={(e) => {
-              e.preventDefault();
-              onShootEnd();
-            }}
-            onPointerCancel={onShootEnd}
-            className="comic-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-rose-500 text-white font-display text-sm sm:text-base font-bold flex items-center justify-center active:scale-95"
-          >
-            Patear
-          </button>
-        </div>
+      {/* Right Thumb: rombo de 4 botones (△ arriba, □ izquierda, ○ derecha, ✕ abajo) */}
+      <div className="pointer-events-auto grid grid-cols-[repeat(3,56px)] grid-rows-[repeat(3,56px)] sm:grid-cols-[repeat(3,64px)] sm:grid-rows-[repeat(3,64px)] touch-none">
+        {(['lob', 'dribble', 'shoot', 'pass'] as ActionId[]).map(renderAction)}
       </div>
     </div>
   );

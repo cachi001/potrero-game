@@ -1,4 +1,5 @@
 import { X } from 'lucide-react';
+import { ACTION_INFO, ATTACK_ACTIONS, DEFENSE_ACTIONS, GROUP_LABELS } from '../game/actions';
 
 interface HowToPlayModalProps {
   onClose: () => void;
@@ -20,53 +21,33 @@ export function HowToPlayModal({ onClose }: HowToPlayModalProps) {
           </button>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
-          <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3.5 space-y-1.5">
-            <div className="font-display font-bold text-white">Controles de Teclado</div>
-            <div className="text-zinc-300 text-xs space-y-1">
-              <p><strong className="text-amber-300">WASD / Flechas:</strong> Mover jugador</p>
-              <p><strong className="text-amber-300">Shift:</strong> Pique rápido (Turbo)</p>
-              <p><strong className="text-amber-300">Espacio / J:</strong> Pase o cambiar jugador</p>
-              <p><strong className="text-amber-300">K / X:</strong> Patear (mantener para potencia)</p>
-            </div>
-          </div>
-
-          <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3.5 space-y-1.5">
-            <div className="font-display font-bold text-white">En Celular / Tablet</div>
-            <div className="text-zinc-300 text-xs space-y-1">
-              <p>Usá el <strong className="text-emerald-400">joystick izquierdo</strong> para moverte.</p>
-              <p>Al empujar el stick hasta el borde hacés pique automático.</p>
-              <p>Mantené <strong className="text-rose-400">Patear</strong> para cargar potencia y soltá para tirar al arco.</p>
-            </div>
-          </div>
+        <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3.5 text-sm text-zinc-300 space-y-1.5">
+          <div className="font-display font-bold text-white">Tus controles</div>
+          <p className="text-xs">
+            Elegí una configuración (Clásico, Flechas, Teclado y mouse o Joystick) o asigná tus propias teclas en{' '}
+            <strong className="text-amber-300">Controles</strong>, desde el menú principal o el menú del partido
+            (<kbd className="font-mono text-[11px] px-1 rounded bg-zinc-800 text-zinc-200">Esc</kbd> o Start).
+          </p>
+          <p className="text-xs">En el celular: joystick a la izquierda (al borde corrés) y botones a la derecha.</p>
         </div>
 
         <div className="space-y-2.5">
-          <div className="font-display text-base font-bold text-white">
-            3 Regates Especiales (con la pelota)
-          </div>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-            <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-display font-bold text-amber-400 text-sm">Bicicleta</span>
-                <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200">L / C</kbd>
+          <div className="font-display text-base font-bold text-white">Qué hace cada acción</div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {(['attack', 'defense'] as const).map((group) => (
+              <div key={group} className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3 space-y-1.5">
+                <div
+                  className={`font-display font-bold text-sm ${group === 'attack' ? 'text-amber-400' : 'text-emerald-400'}`}
+                >
+                  {GROUP_LABELS[group]}
+                </div>
+                {(group === 'attack' ? ATTACK_ACTIONS : DEFENSE_ACTIONS).map((id) => (
+                  <p key={id} className="text-xs text-zinc-300">
+                    <strong className="text-white">{ACTION_INFO[id].name}:</strong> {ACTION_INFO[id].hint}
+                  </p>
+                ))}
               </div>
-              <p className="text-xs text-zinc-400">Amague rápido con pique que marea al rival.</p>
-            </div>
-            <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-display font-bold text-emerald-400 text-sm">Ruleta 360°</span>
-                <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200">U / V</kbd>
-              </div>
-              <p className="text-xs text-zinc-400">Giro completo protegiendo la pelota entre rivales.</p>
-            </div>
-            <div className="rounded-2xl bg-[#15171C] border-2 border-[#0B0C0E] p-3">
-              <div className="flex items-center justify-between mb-1">
-                <span className="font-display font-bold text-orange-400 text-sm">Sombrerito</span>
-                <kbd className="font-mono text-[11px] px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-200">Q / F</kbd>
-              </div>
-              <p className="text-xs text-zinc-400">La picás por encima del defensor y seguís corriendo.</p>
-            </div>
+            ))}
           </div>
         </div>
 
